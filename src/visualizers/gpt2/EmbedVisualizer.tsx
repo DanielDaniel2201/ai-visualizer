@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { MathTex } from '../../lib';
 import { activationFill } from './VerticalBackbone';
 import { ForwardTrace } from './engine';
 
@@ -371,7 +370,6 @@ export const EmbedVisualizer: React.FC<EmbedVisualizerProps> = ({
   const tokVec = trace.tokEmb[tokenIdx];
   const posVec = trace.posEmb[tokenIdx];
   const sumVec = trace.x0[tokenIdx];
-  const activeDim = DISPLAY_DIMS[hoverSlot];
 
   const renderSumRow = (label: string, vec: number[]) => (
     <div className="gpt-vec-row">
@@ -475,12 +473,6 @@ export const EmbedVisualizer: React.FC<EmbedVisualizerProps> = ({
         {renderSumRow(`+ W_pe[${tokenIdx}]`, posVec)}
         <div className="gpt-vec-divider" />
         {renderSumRow(`= x₀[${tokenIdx}]`, sumVec)}
-
-        <div className="drawer-calc drawer-calc--fixed">
-          <MathTex
-            tex={`x_0[${tokenIdx}]_{${activeDim.label}} = ${tokVec[activeDim.vecIdx].toFixed(2)} + (${posVec[activeDim.vecIdx].toFixed(2)}) = ${sumVec[activeDim.vecIdx].toFixed(2)}`}
-          />
-        </div>
       </div>
     </div>
   );

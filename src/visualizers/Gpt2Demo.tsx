@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Readout, ReadoutGroup } from '../lib';
+import { Button } from '../lib';
 import { DetailDrawer } from './gpt2/DetailDrawer';
 import { VerticalBackbone } from './gpt2/VerticalBackbone';
 import { FIXED_PROMPT, STAGE_ORDER, StageId, runGpt2Forward } from './gpt2/engine';
@@ -109,16 +109,6 @@ export const Gpt2Demo: React.FC = () => {
               </button>
             ))}
           </div>
-        </div>
-
-        <div className="gpt-toolbar-right">
-          <ReadoutGroup>
-            <Readout
-              label="Next"
-              value={`"${trace.predictions[0].token.trim()}" ${(trace.predictions[0].prob * 100).toFixed(0)}%`}
-              accent="primary"
-            />
-          </ReadoutGroup>
         </div>
       </div>
 
