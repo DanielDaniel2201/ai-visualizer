@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button, MathTex } from './lib';
-import { useRoute } from './router';
+import { useRoute, withBase } from './router';
 import { AttentionDemo } from './visualizers/AttentionDemo';
 import { AttentionResidualsDemo } from './visualizers/AttentionResidualsDemo';
 import { Gpt2Demo } from './visualizers/Gpt2Demo';
@@ -96,7 +96,7 @@ export const App: React.FC = () => {
               {PAGES.map((page) => (
                 <a
                   key={page.slug}
-                  href={`/${page.slug}`}
+                  href={withBase(`/${page.slug}`)}
                   className={`index-row ${page.featured ? 'is-featured' : ''}`}
                   onClick={(e) => {
                     e.preventDefault();
