@@ -690,7 +690,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                   onMouseLeave={() => setHoverCell(null)}
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: `68px repeat(${tokens.length}, 1fr)`,
+                    gridTemplateColumns: `clamp(48px, 12vw, 68px) repeat(${tokens.length}, 1fr)`,
                     gap: 4,
                     alignItems: 'center',
                   }}

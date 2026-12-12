@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button } from '../lib';
+import { Overview } from './gpt2/Overview';
 import { DetailDrawer } from './gpt2/DetailDrawer';
 import { VerticalBackbone } from './gpt2/VerticalBackbone';
 import { FIXED_PROMPT, STAGE_ORDER, StageId, runGpt2Forward } from './gpt2/engine';
@@ -9,7 +9,8 @@ export const Gpt2Demo: React.FC = () => {
   const [tokenIdx, setTokenIdx] = useState<number>(FIXED_PROMPT.tokens.length - 1);
   const [temperature, setTemperature] = useState<number>(0.85);
   const [activeStage, setActiveStage] = useState<StageId | null>(null);
-  const [leftPct, setLeftPct] = useState<number>(50);
+  const [diagram, setDiagram] = useState(false);
+  const [leftPct, setLeftPct] = useState<number>(30);
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
   const splitRef = useRef<HTMLDivElement | null>(null);
@@ -39,12 +40,13 @@ export const Gpt2Demo: React.FC = () => {
     setHeadIdx(0);
     setTokenIdx(FIXED_PROMPT.tokens.length - 1);
     setTemperature(0.85);
-    setLeftPct(50);
+    setDiagram(false);
+    setLeftPct(30);
   }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         stepNext();
@@ -69,7 +71,7 @@ export const Gpt2Demo: React.FC = () => {
     if (!isDragging || !splitRef.current) return;
     const rect = splitRef.current.getBoundingClientRect();
     const pct = ((e.clientX - rect.left) / rect.width) * 100;
-    setLeftPct(Math.max(26, Math.min(74, pct)));
+    setLeftPct(Math.max(26, Math.min(55, pct)));
   };
 
   const handleSplitterPointerUp = () => {
@@ -80,23 +82,12 @@ export const Gpt2Demo: React.FC = () => {
 
   return (
     <section className="gpt-workspace">
-      {/* Compact fixed-height control bar */}
       <div className="gpt-toolbar">
-        <div className="gpt-toolbar-left">
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-            <Button onClick={stepPrev} disabled={stagePos === 0} aria-label="Previous step">
-              ←
-            </Button>
-            <Button
-              onClick={stepNext}
-              disabled={stagePos === STAGE_ORDER.length - 1}
-              aria-label="Next step"
-            >
-              →
-            </Button>
-            <Button onClick={handleReset}>Reset</Button>
-          </div>
-
+        <div className="flow-tabs">
+          <button aria-pressed={!diagram} onClick={() => { setActiveStage(null); setDiagram(false); }}>Overview</button>
+          <button aria-pressed={diagram} onClick={() => { setActiveStage(null); setDiagram(true); }}>Full diagram</button>
+        </div>
+        {isOpen && (
           <div className="gpt-token-strip" role="group" aria-label="Tokens">
             {FIXED_PROMPT.tokens.map((tok, i) => (
               <button
@@ -109,10 +100,15 @@ export const Gpt2Demo: React.FC = () => {
               </button>
             ))}
           </div>
+        )}
+        <div className="flow-controls">
+          <button onClick={handleReset}>Reset</button>
+          <button onClick={stepPrev} disabled={stagePos <= 0} aria-label="Previous step">←</button>
+          <span className="av-mono">{stagePos + 1} / {STAGE_ORDER.length}</span>
+          <button onClick={stepNext} disabled={stagePos === STAGE_ORDER.length - 1} aria-label="Next step">→</button>
         </div>
       </div>
 
-      {/* Locked-viewport split canvas with draggable center divider */}
       <div
         ref={splitRef}
         className={`gpt-split ${isOpen ? 'is-open' : ''} ${isDragging ? 'is-dragging' : ''}`}
@@ -121,13 +117,13 @@ export const Gpt2Demo: React.FC = () => {
           className="gpt-backbone-pane"
           style={isOpen ? { flexBasis: `${leftPct}%`, width: `${leftPct}%` } : undefined}
         >
-          <VerticalBackbone
+          {diagram ? <VerticalBackbone
             trace={trace}
             headIdx={headIdx}
             tokenIdx={tokenIdx}
             activeStage={activeStage}
-            onSelectStage={(s) => setActiveStage(s)}
-          />
+            onSelectStage={setActiveStage}
+          /> : <Overview trace={trace} active={activeStage} select={setActiveStage} />}
         </div>
 
         {isOpen && (
@@ -139,17 +135,17 @@ export const Gpt2Demo: React.FC = () => {
             onPointerDown={handleSplitterPointerDown}
             onPointerMove={handleSplitterPointerMove}
             onPointerUp={handleSplitterPointerUp}
-            onDoubleClick={() => setLeftPct(50)}
+            onDoubleClick={() => setLeftPct(30)}
           />
         )}
 
         <div
           className="gpt-drawer-pane"
           aria-hidden={!isOpen}
-          style={isOpen ? { flexBasis: `${100 - leftPct}%`, width: `${100 - leftPct}%` } : undefined}
         >
           {activeStage && (
             <DetailDrawer
+              key={activeStage}
               trace={trace}
               headIdx={headIdx}
               tokenIdx={tokenIdx}
