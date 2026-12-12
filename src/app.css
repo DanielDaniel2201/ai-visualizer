@@ -46,9 +46,11 @@ body {
 .studio-main.is-locked-stage {
   max-width: none;
   min-height: 0;
+  width: 100%;
   height: 100%;
+  margin: 0;
+  padding: 0;
   justify-content: flex-start;
-  padding: 10px 20px 16px;
   overflow: hidden;
 }
 
@@ -195,132 +197,299 @@ body {
   padding: 40px 0;
 }
 
-/* ==================== GPT-2 Fixed-Viewport Split Studio ==================== */
-.gpt-workspace {
+/* ==================== GPT-2 Edge-to-Edge Full-Screen Canvas ==================== */
+.gpt-canvas-root {
+  position: relative;
   flex: 1;
   min-height: 0;
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--av-border);
   background: var(--av-bg);
   overflow: hidden;
 }
 
-.gpt-toolbar {
-  display: flex;
+/* Floating borderless top-left HUD directly over the canvas */
+.canvas-hud {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 20;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  padding: 9px 16px;
-  border-bottom: 1px solid var(--av-border);
+  gap: 8px;
+}
+
+.canvas-home-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--av-ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.canvas-home-btn:hover {
+  color: var(--av-ink);
   background: var(--av-surface);
-  flex-shrink: 0;
 }
 
-.gpt-toolbar-left,
-.gpt-toolbar-right {
-  display: flex;
+.canvas-crumbs {
+  display: inline-flex;
   align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
+  gap: 4px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 12.5px;
+  line-height: 1;
+  color: var(--av-ink-muted);
 }
 
-.gpt-split {
+.canvas-crumb {
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  padding: 5px 6px;
+  font: inherit;
+  line-height: 1;
+  color: var(--av-ink-muted);
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+button.canvas-crumb:hover {
+  color: var(--av-ink);
+  background: var(--av-surface);
+}
+
+.canvas-crumb.is-current {
+  color: var(--av-ink);
+  font-weight: 600;
+}
+
+.canvas-crumb.is-stage {
+  color: var(--av-accent-primary);
+  font-weight: 600;
+  cursor: default;
+}
+
+.canvas-crumb-sep {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  color: var(--av-border-strong);
+  user-select: none;
+}
+
+.gpt-canvas-split {
   flex: 1;
   min-height: 0;
-  display: flex;
   width: 100%;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
-.gpt-split.is-dragging {
+.gpt-canvas-split.is-dragging {
   user-select: none;
-  cursor: col-resize;
+  cursor: row-resize;
 }
 
-.gpt-backbone-pane {
+.gpt-arch-stage {
+  position: relative;
   flex: 1 1 100%;
-  min-width: 0;
-  height: 100%;
+  min-height: 0;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 14px 20px;
+  padding: 40px 44px;
   overflow: hidden;
-  transition: flex-basis 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: flex-basis 240ms cubic-bezier(0.2, 0.8, 0.2, 1), height 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.gpt-split.is-open .gpt-backbone-pane {
-  flex: 0 0 50%;
+.gpt-canvas-split.is-open .gpt-arch-stage {
+  flex: 0 0 28%;
+  min-height: 152px;
+  padding: 44px 32px 10px;
 }
 
-.gpt-split.is-dragging .gpt-backbone-pane,
-.gpt-split.is-dragging .gpt-drawer-pane {
+.gpt-canvas-split.is-dragging .gpt-arch-stage,
+.gpt-canvas-split.is-dragging .gpt-detail-stage {
   transition: none;
 }
 
-.gpt-splitter {
+.gpt-h-splitter {
   position: relative;
   flex: 0 0 1px;
-  width: 1px;
+  height: 1px;
+  width: 100%;
   background: var(--av-border);
-  cursor: col-resize;
+  cursor: row-resize;
   z-index: 5;
 }
 
-/* Generous invisible hit area for effortless grabbing */
-.gpt-splitter::before {
+.gpt-h-splitter::before {
   content: '';
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -5px;
-  right: -5px;
+  left: 0;
+  right: 0;
+  top: -5px;
+  bottom: -5px;
 }
 
-.gpt-splitter:hover,
-.gpt-split.is-dragging .gpt-splitter {
+.gpt-h-splitter:hover,
+.gpt-canvas-split.is-dragging .gpt-h-splitter {
   background: var(--av-accent-primary);
 }
 
-.gpt-splitter:hover::after,
-.gpt-split.is-dragging .gpt-splitter::after {
+.gpt-h-splitter:hover::after,
+.gpt-canvas-split.is-dragging .gpt-h-splitter::after {
   content: '';
   position: absolute;
-  top: 50%;
-  left: -1px;
-  width: 3px;
-  height: 36px;
-  transform: translateY(-50%);
+  left: 50%;
+  top: -1px;
+  width: 40px;
+  height: 3px;
+  transform: translateX(-50%);
   background: var(--av-accent-primary);
 }
 
-.vb-svg {
+.arch-svg {
+  width: 100%;
   height: 100%;
-  max-height: 100%;
-  width: auto;
-  max-width: 100%;
   display: block;
   user-select: none;
 }
 
-.gpt-drawer-pane {
+.arch-svg--macro {
+  max-width: 1180px;
+  max-height: 360px;
+}
+
+.arch-svg--sub {
+  max-width: 1040px;
+  max-height: 300px;
+}
+
+.gpt-canvas-split.is-open .arch-svg--sub {
+  max-height: 100%;
+}
+
+@keyframes archZoomIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.arch-zoom-enter {
+  animation: archZoomIn 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: center center;
+}
+
+.arch-macro-node,
+.arch-sub-node,
+.arch-portal,
+.arch-junction {
+  cursor: pointer;
+  outline: none;
+}
+
+.arch-macro-node .arch-node-bg,
+.arch-sub-node .arch-node-bg,
+.arch-portal rect {
+  transition: fill 130ms ease, stroke 130ms ease;
+}
+
+.arch-macro-label {
+  font-family: var(--av-font-display);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  fill: var(--av-ink);
+}
+
+.arch-sub-label {
+  font-family: var(--av-font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  fill: var(--av-ink);
+}
+
+.arch-macro-node:hover .arch-node-bg,
+.arch-macro-node:focus-visible .arch-node-bg {
+  fill: var(--av-surface);
+  stroke: var(--av-ink);
+}
+
+.arch-sub-node:hover:not(.is-active) .arch-node-bg,
+.arch-sub-node:focus-visible:not(.is-active) .arch-node-bg {
+  fill: var(--av-surface);
+  stroke: var(--av-ink);
+}
+
+.arch-portal-hit {
+  transition: fill 130ms ease;
+}
+
+.arch-portal-label {
+  font-size: 11px;
+  fill: var(--av-ink-muted);
+  transition: fill 130ms ease;
+}
+
+.arch-portal-icon {
+  color: var(--av-ink-muted);
+  transition: color 130ms ease, transform 140ms ease;
+}
+
+.arch-portal:hover .arch-portal-hit,
+.arch-portal:focus-visible .arch-portal-hit {
+  fill: var(--av-surface);
+}
+
+.arch-portal:hover .arch-portal-label,
+.arch-portal:focus-visible .arch-portal-label {
+  fill: var(--av-ink);
+}
+
+.arch-portal:hover .arch-portal-icon,
+.arch-portal:focus-visible .arch-portal-icon {
+  color: var(--av-ink);
+}
+
+.gpt-detail-stage {
   flex: 0 0 0%;
-  width: 0;
-  min-width: 0;
-  height: 100%;
+  height: 0;
+  min-height: 0;
+  width: 100%;
   overflow: hidden;
   background: var(--av-bg);
-  transition: flex-basis 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: flex-basis 240ms cubic-bezier(0.2, 0.8, 0.2, 1), height 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.gpt-split.is-open .gpt-drawer-pane {
-  flex: 0 0 50%;
-  width: 50%;
+.gpt-canvas-split.is-open .gpt-detail-stage {
+  flex: 1 1 72%;
+  height: 72%;
 }
 
-/* Detail Drawer internals (isolated scroll, zero outer shift) */
+/* Detail Drawer internals (isolated scroll, centered for widescreen stage) */
 .detail-drawer {
   height: 100%;
   display: flex;
@@ -329,13 +498,26 @@ body {
 }
 
 .drawer-header {
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--av-border);
+  flex-shrink: 0;
+}
+
+.drawer-header-inner {
+  max-width: 820px;
+  width: 100%;
+  margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 22px;
-  border-bottom: 1px solid var(--av-border);
-  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.drawer-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .drawer-title-group {
@@ -351,55 +533,79 @@ body {
 
 .drawer-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 600;
   letter-spacing: -0.015em;
 }
 
 .drawer-close {
-  border: 1px solid var(--av-border);
-  background: var(--av-bg);
+  border: none;
+  border-radius: 4px;
+  background: transparent;
   color: var(--av-ink-muted);
-  width: 26px;
-  height: 26px;
-  font-size: 16px;
-  line-height: 1;
+  width: 28px;
+  height: 28px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: color 120ms ease, background-color 120ms ease;
 }
 
 .drawer-close:hover {
-  border-color: var(--av-ink);
+  background: var(--av-surface);
   color: var(--av-ink);
 }
 
-.drawer-formula-footer {
-  padding: 12px 22px;
+/* Scrollable Mathematical Notes (flows naturally below interactive visuals) */
+.drawer-notes {
+  margin-top: 8px;
+  padding-top: 20px;
   border-top: 1px solid var(--av-border);
-  background: var(--av-surface);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  flex-shrink: 0;
+  gap: 18px;
 }
 
-.drawer-formula-footer .av-math {
-  font-size: 12.5px;
-}
-
-.drawer-meta-row {
+.drawer-note-item {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.drawer-note-head {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
 }
 
+.drawer-note-formula .av-math {
+  font-size: 13.5px;
+}
+
+.drawer-note-val {
+  font-size: 12.5px;
+  color: var(--av-ink);
+  font-weight: 500;
+}
+
+.drawer-note-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--av-ink-muted);
+}
+
+.drawer-note-calc {
+  font-size: 12px;
+  color: var(--av-ink-muted);
+}
+
 .drawer-shape .av-math {
   font-size: 12.5px;
-  color: var(--av-ink-muted);
+  color: var(--av-ink);
 }
 
 .drawer-body {
@@ -407,10 +613,57 @@ body {
   min-height: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  padding: 20px 22px 28px;
+  padding: 20px 24px 36px;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 22px;
+}
+
+.drawer-body > * {
+  width: 100%;
+  max-width: 820px;
+}
+
+@media (max-width: 800px) {
+  .studio-main.is-locked-stage {
+    height: 100dvh;
+  }
+
+  .canvas-hud {
+    top: 10px;
+    left: 10px;
+  }
+
+  .gpt-arch-stage {
+    padding: 46px 12px 12px;
+  }
+
+  .gpt-canvas-split.is-open .gpt-arch-stage {
+    flex-basis: 30% !important;
+    height: 30% !important;
+    min-height: 130px;
+    padding: 44px 10px 6px;
+  }
+
+  .gpt-canvas-split.is-open .gpt-detail-stage {
+    flex-basis: 70% !important;
+    height: 70% !important;
+  }
+
+  .drawer-header,
+  .drawer-body {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .drawer-body {
+    scrollbar-gutter: auto;
+  }
+
+  .gpt-head-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
 }
 
 .drawer-block {
@@ -610,6 +863,37 @@ body {
   gap: 16px;
 }
 
+.embed-token-strip {
+  gap: 2px;
+}
+
+.embed-token-item {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.embed-token-item .bpe-chunk {
+  text-align: center;
+  padding: 6px 8px;
+}
+
+.embed-token-item:hover .bpe-chunk {
+  filter: contrast(1.1);
+}
+
+.embed-token-id {
+  padding: 4px 4px 0;
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+
 .embed-lookup-block {
   display: flex;
   flex-direction: column;
@@ -753,4 +1037,49 @@ body {
 
 .gpt-gelu-post.neg {
   background: var(--av-accent-secondary);
+}
+
+/* Unified Input -> Transform -> Output stage layout */
+.stage-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.stage-io-block,
+.stage-visual-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stage-dim-tag {
+  font-size: 10.5px;
+  color: var(--av-ink-subtle);
+}
+
+.stage-svg-frame {
+  border: 1px solid var(--av-border);
+  background: var(--av-bg);
+}
+
+/* 16-neuron compact grid for MLP hidden state (FC1 out -> GELU -> FC2 in) */
+.gpt-neuron16-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.gpt-neuron-cell {
+  padding: 5px 2px;
+  text-align: center;
+  font-size: 10px;
+  border: 1px solid var(--av-border);
+  cursor: default;
+  transition: border-color 100ms ease;
+}
+
+.gpt-neuron-cell.is-hi {
+  border-color: var(--av-ink);
+  font-weight: 600;
 }

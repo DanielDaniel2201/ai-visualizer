@@ -14,7 +14,7 @@ interface PageEntry {
   tex: string;
   featured?: boolean;
   fullViewport?: boolean;
-  render: () => React.ReactNode;
+  render: (navigate: (to: string) => void) => React.ReactNode;
 }
 
 const PAGES: PageEntry[] = [
@@ -25,7 +25,7 @@ const PAGES: PageEntry[] = [
     tex: 'x_{l+1} = x_l + \\mathrm{MHA}(\\mathrm{LN}_1(x_l)) + \\mathrm{MLP}(\\mathrm{LN}_2(h_l))',
     featured: true,
     fullViewport: true,
-    render: () => <Gpt2Demo />,
+    render: (navigate) => <Gpt2Demo onHome={() => navigate('/')} />,
   },
   {
     slug: 'attention-residuals',
@@ -71,7 +71,7 @@ export const App: React.FC = () => {
           isLockedStage ? 'is-locked-stage' : ''
         }`}
       >
-        {activeSlug && (
+        {activeSlug && !isLockedStage && (
           <div className="micro-bar">
             <button
               type="button"
@@ -120,7 +120,7 @@ export const App: React.FC = () => {
 
         {activeSlug && currentPage && (
           <div className={isLockedStage ? 'locked-stage-content' : ''}>
-            {currentPage.render()}
+            {currentPage.render(navigate)}
           </div>
         )}
 

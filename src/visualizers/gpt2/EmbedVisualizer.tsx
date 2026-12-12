@@ -408,8 +408,8 @@ export const EmbedVisualizer: React.FC<EmbedVisualizerProps> = ({
 
   return (
     <div className="embed-flow">
-      {/* Clickable tokens matching BPE style */}
-      <div className="bpe-chunks-strip">
+      {/* Clickable tokens matching BPE style with Token ID underneath */}
+      <div className="bpe-chunks-strip embed-token-strip">
         {tokens.map((tok, i) => {
           const tint = CHUNK_TINTS[i % CHUNK_TINTS.length];
           const isSelected = i === tokenIdx;
@@ -417,16 +417,28 @@ export const EmbedVisualizer: React.FC<EmbedVisualizerProps> = ({
             <button
               key={i}
               type="button"
-              className={`bpe-chunk av-mono ${isSelected ? 'is-selected' : ''}`}
-              style={{
-                background: tint.bg,
-                color: tint.fg,
-                boxShadow: isSelected ? `inset 0 -2.5px 0 ${tint.fg}` : undefined,
-                cursor: 'pointer',
-              }}
+              className={`embed-token-item ${isSelected ? 'is-selected' : ''}`}
               onClick={() => onSelectToken(i)}
             >
-              {tok.replace(/ /g, '␣')}
+              <span
+                className={`bpe-chunk av-mono ${isSelected ? 'is-selected' : ''}`}
+                style={{
+                  background: tint.bg,
+                  color: tint.fg,
+                  boxShadow: isSelected ? `inset 0 -2.5px 0 ${tint.fg}` : undefined,
+                }}
+              >
+                {tok.replace(/ /g, '␣')}
+              </span>
+              <span
+                className="embed-token-id av-mono"
+                style={{
+                  color: isSelected ? tint.fg : 'var(--av-ink-subtle)',
+                  fontWeight: isSelected ? 600 : 400,
+                }}
+              >
+                ID {tokenIds[i]}
+              </span>
             </button>
           );
         })}
