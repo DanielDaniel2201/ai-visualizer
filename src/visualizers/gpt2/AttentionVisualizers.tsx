@@ -478,7 +478,7 @@ export const QkvVisualizer: React.FC<{
             className="av-svg-label"
             style={{ fontSize: 9, fill: 'var(--av-accent-primary)' }}
           >
-            Selected Head {headIdx + 1} ({head.role}): dims {sliceStart}–{sliceEnd} of 768 → 64 dims each
+            Selected Head {headIdx + 1}: dims {sliceStart}–{sliceEnd} of 768 → 64 dims each
           </text>
         </svg>
       </div>
@@ -1080,18 +1080,6 @@ export const AttnProjVisualizer: React.FC<{
             stroke="var(--av-accent-primary)"
             strokeWidth={1.2}
           />
-          {[0, 1, 2, 3, 4, 5].map((k) => (
-            <line
-              key={k}
-              x1={woX + 14 + k * 42}
-              y1={woY}
-              x2={woX + woW - 14 - k * 42}
-              y2={woY + woH}
-              stroke="var(--av-border)"
-              strokeWidth={0.65}
-            />
-          ))}
-          <rect x={woX + 54} y={woY + 7} width={woW - 108} height={28} fill="var(--av-bg)" fillOpacity={0.92} />
           <text
             x={svgW / 2}
             y={woY + 19}
@@ -1142,7 +1130,7 @@ export const AttnProjVisualizer: React.FC<{
 
         <div className="drawer-calc drawer-calc--fixed">
           <span className="av-mono" style={{ fontSize: 11.5, color: 'var(--av-ink-muted)' }}>
-            <strong style={{ color: 'var(--av-accent-primary)' }}>Head {activeHead + 1}</strong> (dims {activeHead * 64 + 1}–{(activeHead + 1) * 64} of 768 · {heads[activeHead].role})
+            <strong style={{ color: 'var(--av-accent-primary)' }}>Head {activeHead + 1}</strong> (dims {activeHead * 64 + 1}–{(activeHead + 1) * 64} of 768)
           </span>
         </div>
       </div>

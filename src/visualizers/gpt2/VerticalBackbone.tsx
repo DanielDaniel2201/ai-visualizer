@@ -94,14 +94,7 @@ const NodeBox: React.FC<NodeBoxProps> = ({
         height={h}
         fill={active ? 'var(--av-accent-soft)' : 'var(--av-bg)'}
         stroke={active ? accentColor : passed ? 'var(--av-ink)' : 'var(--av-border-strong)'}
-        strokeWidth={active ? 1.8 : passed ? 1.15 : 1}
-      />
-      <rect
-        x={x}
-        y={y}
-        width={3}
-        height={h}
-        fill={active || passed ? accentColor : 'var(--av-border)'}
+        strokeWidth={active ? 1.5 : passed ? 1.15 : 1}
       />
       <text
         x={x + 11}

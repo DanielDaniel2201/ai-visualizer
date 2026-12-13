@@ -425,7 +425,7 @@ const BpeVisualizer: React.FC<{
                 style={{
                   background: tint.bg,
                   color: tint.fg,
-                  boxShadow: isSelected ? `inset 0 -2.5px 0 ${tint.fg}` : undefined,
+                  boxShadow: isSelected ? `inset 0 0 0 1px ${tint.fg}` : undefined,
                   cursor: 'pointer',
                 }}
                 onMouseEnter={() => setHoverIdx(i)}
@@ -504,7 +504,6 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
 
   const spec = STAGE_SPEC[activeStage];
   const layer = trace.layers[0];
-  const head = layer.heads[headIdx];
   const tokens = trace.preset.tokens;
   const activeTok = tokens[tokenIdx];
 
@@ -545,7 +544,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
             <div className="drawer-section-head">
               <span className="av-readout-label">12 parallel heads (from QKV split · 64 dims each)</span>
               <span className="av-mono" style={{ fontSize: 11.5, color: 'var(--av-accent-primary)' }}>
-                Head {headIdx + 1} ({head.role})
+                Head {headIdx + 1}
               </span>
             </div>
             <div className="gpt-head-grid">

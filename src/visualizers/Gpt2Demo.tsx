@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Home } from 'lucide-react';
+import { BreadcrumbItem } from '../components/PageHud';
 import {
   BlockId,
   MacroArchitecture,
@@ -12,19 +12,31 @@ import { DetailDrawer } from './gpt2/DetailDrawer';
 import { FIXED_PROMPT, StageId, runGpt2Forward } from './gpt2/engine';
 
 interface Gpt2DemoProps {
-  onHome?: () => void;
+  onBreadcrumbsChange?: (items: BreadcrumbItem[]) => void;
 }
 
-export const Gpt2Demo: React.FC<Gpt2DemoProps> = ({ onHome }) => {
+export const Gpt2Demo: React.FC<Gpt2DemoProps> = ({ onBreadcrumbsChange }) => {
   const [headIdx, setHeadIdx] = useState<number>(0);
   const [tokenIdx, setTokenIdx] = useState<number>(FIXED_PROMPT.tokens.length - 1);
   const [temperature, setTemperature] = useState<number>(0.85);
   const [activeBlock, setActiveBlock] = useState<BlockId | null>(null);
   const [activeStage, setActiveStage] = useState<StageId | null>(null);
+  const [renderedStage, setRenderedStage] = useState<StageId | null>(null);
   const [topPct, setTopPct] = useState<number>(28);
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
   const splitRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (activeStage) {
+      setRenderedStage(activeStage);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setRenderedStage(null);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [activeStage]);
 
   const trace = useMemo(() => runGpt2Forward(FIXED_PROMPT, temperature), [temperature]);
 
@@ -83,49 +95,31 @@ export const Gpt2Demo: React.FC<Gpt2DemoProps> = ({ onHome }) => {
   const isOpen = activeStage !== null;
   const currentBlockInfo = activeBlock ? blockMeta(activeBlock) : null;
 
+  useEffect(() => {
+    if (!onBreadcrumbsChange) return;
+    const items: BreadcrumbItem[] = [
+      {
+        label: 'GPT-2',
+        onClick: currentBlockInfo ? zoomToOverview : undefined,
+      },
+    ];
+    if (currentBlockInfo) {
+      items.push({
+        label: currentBlockInfo.label,
+        onClick: activeStage ? () => setActiveStage(null) : undefined,
+      });
+    }
+    if (activeStage) {
+      items.push({
+        label: STAGE_SHORT_LABEL[activeStage],
+        accent: true,
+      });
+    }
+    onBreadcrumbsChange(items);
+  }, [onBreadcrumbsChange, currentBlockInfo, activeStage, zoomToOverview]);
+
   return (
     <section className="gpt-canvas-root">
-      {/* Floating borderless top-left HUD directly over the canvas */}
-      <div className="canvas-hud">
-        {onHome && (
-          <button
-            type="button"
-            className="canvas-home-btn"
-            onClick={onHome}
-            aria-label="Home"
-            title="Home"
-          >
-            <Home size={16} strokeWidth={1.75} />
-          </button>
-        )}
-
-        {currentBlockInfo && (
-          <nav className="canvas-crumbs av-mono" aria-label="Architecture breadcrumb">
-            <button
-              type="button"
-              className="canvas-crumb"
-              onClick={zoomToOverview}
-            >
-              GPT-2
-            </button>
-            <span className="canvas-crumb-sep">/</span>
-            <button
-              type="button"
-              className={`canvas-crumb ${!activeStage ? 'is-current' : ''}`}
-              onClick={() => setActiveStage(null)}
-            >
-              {currentBlockInfo.label}
-            </button>
-            {activeStage && (
-              <>
-                <span className="canvas-crumb-sep">/</span>
-                <span className="canvas-crumb is-stage">{STAGE_SHORT_LABEL[activeStage]}</span>
-              </>
-            )}
-          </nav>
-        )}
-      </div>
-
       {/* Edge-to-edge canvas; splits top (horizontal arch) / bottom (meaning) only when inspecting a node */}
       <div
         ref={splitRef}
@@ -133,7 +127,10 @@ export const Gpt2Demo: React.FC<Gpt2DemoProps> = ({ onHome }) => {
       >
         <div
           className="gpt-arch-stage"
-          style={isOpen ? { flexBasis: `${topPct}%`, height: `${topPct}%` } : undefined}
+          style={{
+            flexBasis: isOpen ? `${topPct}%` : '100%',
+            height: isOpen ? `${topPct}%` : '100%',
+          }}
         >
           {activeBlock ? (
             <SubArchitecture
@@ -148,32 +145,34 @@ export const Gpt2Demo: React.FC<Gpt2DemoProps> = ({ onHome }) => {
           )}
         </div>
 
-        {isOpen && (
-          <div
-            className="gpt-h-splitter"
-            role="separator"
-            aria-orientation="horizontal"
-            aria-label="Resize panels"
-            onPointerDown={handleSplitterPointerDown}
-            onPointerMove={handleSplitterPointerMove}
-            onPointerUp={handleSplitterPointerUp}
-            onDoubleClick={() => setTopPct(28)}
-          />
-        )}
+        <div
+          className={`gpt-h-splitter ${isOpen ? 'is-visible' : ''}`}
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize panels"
+          aria-hidden={!isOpen}
+          onPointerDown={isOpen ? handleSplitterPointerDown : undefined}
+          onPointerMove={isOpen ? handleSplitterPointerMove : undefined}
+          onPointerUp={isOpen ? handleSplitterPointerUp : undefined}
+          onDoubleClick={isOpen ? () => setTopPct(28) : undefined}
+        />
 
         <div
           className="gpt-detail-stage"
           aria-hidden={!isOpen}
-          style={isOpen ? { flexBasis: `${100 - topPct}%`, height: `${100 - topPct}%` } : undefined}
+          style={{
+            flexBasis: isOpen ? `${100 - topPct}%` : '0%',
+            height: isOpen ? `${100 - topPct}%` : '0%',
+          }}
         >
-          {activeStage && (
+          {renderedStage && (
             <DetailDrawer
-              key={activeStage}
+              key={renderedStage}
               trace={trace}
               headIdx={headIdx}
               tokenIdx={tokenIdx}
               temperature={temperature}
-              activeStage={activeStage}
+              activeStage={renderedStage}
               onClose={() => setActiveStage(null)}
               onSelectToken={setTokenIdx}
               onSelectHead={setHeadIdx}

@@ -425,7 +425,7 @@ export const EmbedVisualizer: React.FC<EmbedVisualizerProps> = ({
                 style={{
                   background: tint.bg,
                   color: tint.fg,
-                  boxShadow: isSelected ? `inset 0 -2.5px 0 ${tint.fg}` : undefined,
+                  boxShadow: isSelected ? `inset 0 0 0 1px ${tint.fg}` : undefined,
                 }}
               >
                 {tok.replace(/ /g, '␣')}

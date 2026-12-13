@@ -81,7 +81,6 @@ export const GPT2_SPECS = {
 
 export interface HeadTrace {
   headIdx: number;
-  role: string;
   q: number[][]; // [T, dHeadViz]
   k: number[][]; // [T, dHeadViz]
   v: number[][]; // [T, dHeadViz]
@@ -188,21 +187,6 @@ function meanRowNorm(mat: number[][]): number {
   return mat.reduce((s, r) => s + vecNorm(r), 0) / mat.length;
 }
 
-const HEAD_ROLES = [
-  'Previous-Token Head',
-  'Subject / Anchor Head',
-  'Local Syntax Head',
-  'Long-Range Semantic Head',
-  'Positional Offset Head',
-  'Induction-Like Head',
-  'Entity Tracking Head',
-  'Phrase Boundary Head',
-  'Delimiter / BOS Sink Head',
-  'Modifier Binding Head',
-  'Context Aggregation Head',
-  'Output Copy Head',
-];
-
 export function runGpt2Forward(preset: PromptPreset, temperature = 1.0): ForwardTrace {
   const T = preset.tokens.length;
   const D = GPT2_SPECS.dViz;
@@ -280,7 +264,6 @@ export function runGpt2Forward(preset: PromptPreset, temperature = 1.0): Forward
 
       heads.push({
         headIdx: h,
-        role: HEAD_ROLES[h % HEAD_ROLES.length],
         q,
         k,
         v,

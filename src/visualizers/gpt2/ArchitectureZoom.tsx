@@ -93,8 +93,7 @@ const MacroBlockNode: React.FC<{
   label: string;
   accent: 'ink' | 'primary' | 'tertiary';
   onClick: () => void;
-}> = ({ x, y, w, h, label, accent, onClick }) => {
-  const stripe = accentColorVar(accent);
+}> = ({ x, y, w, h, label, onClick }) => {
   return (
     <g
       className="arch-macro-node"
@@ -119,10 +118,9 @@ const MacroBlockNode: React.FC<{
         stroke="var(--av-border-strong)"
         strokeWidth={1.15}
       />
-      <rect x={x} y={y} width={w} height={3.5} fill={stripe} />
       <text
         x={x + w / 2}
-        y={y + h / 2 + 6}
+        y={y + h / 2 + 5}
         textAnchor="middle"
         className="arch-macro-label"
       >
@@ -419,14 +417,7 @@ const SubNode: React.FC<{
         height={h}
         fill={active ? 'var(--av-accent-soft)' : 'var(--av-bg)'}
         stroke={active ? accentCol : passed ? 'var(--av-ink)' : 'var(--av-border-strong)'}
-        strokeWidth={active ? 1.85 : passed ? 1.15 : 1.05}
-      />
-      <rect
-        x={x}
-        y={y}
-        width={w}
-        height={3}
-        fill={active || passed ? accentCol : 'var(--av-border)'}
+        strokeWidth={active ? 1.5 : passed ? 1.15 : 1.05}
       />
       <text
         x={x + w / 2}

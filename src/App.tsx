@@ -1,117 +1,190 @@
-import React from 'react';
-import { Button, MathTex } from './lib';
+import React, { useCallback, useEffect, useState } from 'react';
+import { BreadcrumbItem, PageHud } from './components/PageHud';
+import { Button } from './lib';
 import { useRoute, withBase } from './router';
-import { AttentionDemo } from './visualizers/AttentionDemo';
-import { AttentionResidualsDemo } from './visualizers/AttentionResidualsDemo';
 import { Gpt2Demo } from './visualizers/Gpt2Demo';
-import { GradientDescentDemo } from './visualizers/GradientDescentDemo';
-import { LinearTransformDemo } from './visualizers/LinearTransformDemo';
 
-interface PageEntry {
+const Gpt2Backdrop: React.FC = () => (
+  <svg
+    viewBox="0 0 640 360"
+    className="gallery-card-svg"
+    aria-hidden="true"
+    preserveAspectRatio="xMidYMid slice"
+  >
+    {/* Dashed Transformer ×12 frame */}
+    <rect
+      x="186"
+      y="56"
+      width="268"
+      height="216"
+      fill="rgba(15, 114, 138, 0.06)"
+      stroke="rgba(17, 19, 21, 0.34)"
+      strokeWidth="1.5"
+      strokeDasharray="6 4"
+    />
+
+    {/* Horizontal residual stream spine */}
+    <line x1="20" y1="224" x2="620" y2="224" stroke="rgba(17, 19, 21, 0.48)" strokeWidth="2.2" />
+
+    {/* Embedding block */}
+    <rect
+      x="56"
+      y="188"
+      width="98"
+      height="72"
+      fill="#ffffff"
+      stroke="rgba(17, 19, 21, 0.5)"
+      strokeWidth="1.8"
+    />
+
+    {/* Self-Attention branch */}
+    <path
+      d="M 206 224 L 206 120 L 222 120"
+      fill="none"
+      stroke="rgba(15, 114, 138, 0.8)"
+      strokeWidth="2"
+    />
+    <path
+      d="M 308 120 L 320 120 L 320 210"
+      fill="none"
+      stroke="rgba(15, 114, 138, 0.8)"
+      strokeWidth="2"
+    />
+    <rect
+      x="222"
+      y="86"
+      width="86"
+      height="68"
+      fill="rgba(15, 114, 138, 0.12)"
+      stroke="rgba(15, 114, 138, 0.72)"
+      strokeWidth="1.8"
+    />
+    <rect
+      x="308"
+      y="212"
+      width="24"
+      height="24"
+      fill="#ffffff"
+      stroke="rgba(17, 19, 21, 0.55)"
+      strokeWidth="1.8"
+    />
+
+    {/* Feed-Forward branch */}
+    <path
+      d="M 342 224 L 342 120 L 354 120"
+      fill="none"
+      stroke="rgba(62, 107, 150, 0.8)"
+      strokeWidth="2"
+    />
+    <path
+      d="M 432 120 L 442 120 L 442 210"
+      fill="none"
+      stroke="rgba(62, 107, 150, 0.8)"
+      strokeWidth="2"
+    />
+    <rect
+      x="354"
+      y="86"
+      width="78"
+      height="68"
+      fill="rgba(62, 107, 150, 0.12)"
+      stroke="rgba(62, 107, 150, 0.72)"
+      strokeWidth="1.8"
+    />
+    <rect
+      x="430"
+      y="212"
+      width="24"
+      height="24"
+      fill="#ffffff"
+      stroke="rgba(17, 19, 21, 0.55)"
+      strokeWidth="1.8"
+    />
+
+    {/* Output Head block */}
+    <rect
+      x="486"
+      y="188"
+      width="98"
+      height="72"
+      fill="#ffffff"
+      stroke="rgba(15, 114, 138, 0.65)"
+      strokeWidth="1.8"
+    />
+  </svg>
+);
+
+export interface GalleryItem {
   slug: string;
-  index: string;
   title: string;
-  tex: string;
-  featured?: boolean;
+  backdrop: React.ReactNode;
   fullViewport?: boolean;
-  render: (navigate: (to: string) => void) => React.ReactNode;
+  render: (props: { onBreadcrumbsChange: (items: BreadcrumbItem[]) => void }) => React.ReactNode;
 }
 
-const PAGES: PageEntry[] = [
+const GALLERY_ITEMS: GalleryItem[] = [
   {
     slug: 'gpt2',
-    index: '1',
-    title: 'GPT-2 Transformer Architecture',
-    tex: 'x_{l+1} = x_l + \\mathrm{MHA}(\\mathrm{LN}_1(x_l)) + \\mathrm{MLP}(\\mathrm{LN}_2(h_l))',
-    featured: true,
+    title: 'GPT-2',
+    backdrop: <Gpt2Backdrop />,
     fullViewport: true,
-    render: (navigate) => <Gpt2Demo onHome={() => navigate('/')} />,
-  },
-  {
-    slug: 'attention-residuals',
-    index: '2',
-    title: 'Attention Residuals (AttnRes)',
-    tex: 'h_l = \\sum_{i=0}^{l-1} \\alpha_{i \\to l} \\, v_i',
-    render: () => <AttentionResidualsDemo />,
-  },
-  {
-    slug: 'gradient-descent',
-    index: '3',
-    title: 'Loss Landscape and Momentum',
-    tex: 'v_t = \\beta v_{t-1} + (1 - \\beta)\\nabla L(\\theta)',
-    render: () => <GradientDescentDemo />,
-  },
-  {
-    slug: 'self-attention',
-    index: '4',
-    title: 'Scaled Dot-Product Attention',
-    tex: '\\mathrm{softmax}\\!\\left(\\frac{QK^{\\top}}{\\tau}\\right) V',
-    render: () => <AttentionDemo />,
-  },
-  {
-    slug: 'linear-transform',
-    index: '5',
-    title: '2D Linear Transformation',
-    tex: 'y = A x, \\quad \\det(A)',
-    render: () => <LinearTransformDemo />,
+    render: ({ onBreadcrumbsChange }) => (
+      <Gpt2Demo onBreadcrumbsChange={onBreadcrumbsChange} />
+    ),
   },
 ];
 
 export const App: React.FC = () => {
   const { path, navigate } = useRoute();
+  const [customBreadcrumbs, setCustomBreadcrumbs] = useState<BreadcrumbItem[] | null>(null);
 
   const activeSlug = path === '/' ? null : path.slice(1);
-  const currentPage = activeSlug ? PAGES.find((p) => p.slug === activeSlug) : null;
+  const currentPage = activeSlug ? GALLERY_ITEMS.find((p) => p.slug === activeSlug) : null;
   const isLockedStage = Boolean(currentPage?.fullViewport);
+
+  useEffect(() => {
+    setCustomBreadcrumbs(null);
+  }, [activeSlug]);
+
+  const handleBreadcrumbsChange = useCallback((items: BreadcrumbItem[]) => {
+    setCustomBreadcrumbs(items);
+  }, []);
+
+  const resolvedBreadcrumbs: BreadcrumbItem[] =
+    customBreadcrumbs ??
+    (currentPage
+      ? [{ label: currentPage.title }]
+      : activeSlug
+        ? [{ label: activeSlug }]
+        : []);
 
   return (
     <div className={`studio-shell ${isLockedStage ? 'is-locked-viewport' : ''}`}>
+      {activeSlug && (
+        <PageHud onHome={() => navigate('/')} breadcrumbs={resolvedBreadcrumbs} />
+      )}
+
       <main
         className={`studio-main ${activeSlug ? 'is-stage' : ''} ${
           isLockedStage ? 'is-locked-stage' : ''
         }`}
       >
-        {activeSlug && !isLockedStage && (
-          <div className="micro-bar">
-            <button
-              type="button"
-              className="micro-back av-mono"
-              onClick={() => navigate('/')}
-            >
-              ← Index
-            </button>
-            <span className="micro-divider">/</span>
-            <span className="micro-slug av-mono">{activeSlug}</span>
-          </div>
-        )}
-
         {!activeSlug && (
-          <div className="index-page">
-            <div className="index-hero">
-              <span className="av-frame-eyebrow">AI Visualizer / Swiss Instrument</span>
-              <h1 className="index-title">Index</h1>
-            </div>
-
-            <div className="index-list">
-              {PAGES.map((page) => (
+          <div className="gallery-page">
+            <div className="gallery-grid">
+              {GALLERY_ITEMS.map((item) => (
                 <a
-                  key={page.slug}
-                  href={withBase(`/${page.slug}`)}
-                  className={`index-row ${page.featured ? 'is-featured' : ''}`}
+                  key={item.slug}
+                  href={withBase(`/${item.slug}`)}
+                  className="gallery-card"
                   onClick={(e) => {
                     e.preventDefault();
-                    navigate(`/${page.slug}`);
+                    navigate(`/${item.slug}`);
                   }}
                 >
-                  <span className="index-num av-mono">{page.index}</span>
-                  <div className="index-row-main">
-                    <span className="index-row-title">{page.title}</span>
-                    <span className="index-row-formula">
-                      <MathTex tex={page.tex} />
-                    </span>
-                  </div>
-                  <span className="index-slug av-mono">/{page.slug}</span>
-                  <span className="index-arrow av-mono">→</span>
+                  <div className="gallery-card-bg">{item.backdrop}</div>
+                  <div className="gallery-card-frost" />
+                  <span className="gallery-card-title">{item.title}</span>
                 </a>
               ))}
             </div>
@@ -119,17 +192,17 @@ export const App: React.FC = () => {
         )}
 
         {activeSlug && currentPage && (
-          <div className={isLockedStage ? 'locked-stage-content' : ''}>
-            {currentPage.render(navigate)}
+          <div className={isLockedStage ? 'locked-stage-content' : 'page-stage-content'}>
+            {currentPage.render({ onBreadcrumbsChange: handleBreadcrumbsChange })}
           </div>
         )}
 
         {activeSlug && !currentPage && (
           <div className="not-found">
             <span className="av-frame-eyebrow">404</span>
-            <h2 className="index-title">/{activeSlug}</h2>
+            <h2 className="gallery-title">/{activeSlug}</h2>
             <Button variant="primary" onClick={() => navigate('/')}>
-              ← Index
+              ← Home
             </Button>
           </div>
         )}
