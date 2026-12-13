@@ -41,9 +41,10 @@ const STAGE_SPEC: Record<
     formulaTex: '\\text{text} \\longrightarrow [\\text{id}_0, \\dots, \\text{id}_{T-1}]',
     formulaNote:
       'Greedily merges frequent byte-level pairs using GPT-2’s fixed 50,257-subword BPE vocabulary, turning raw text into integer token IDs.',
-    shapeTex: '\\text{str} \\to \\{0, \\dots, 50256\\}^T',
+    shapeTex:
+      '\\underbrace{\\text{raw string}}_{\\text{variable length}} \\xrightarrow{\\;\\text{BPE merge}\\;} \\underbrace{\\text{token IDs}}_{(T)}',
     shapeNote:
-      'A variable-length input string becomes a sequence of T subword indices (context limit C = 1,024; T = 5 for this prompt).',
+      'A variable-length input string becomes a 1D sequence of T integer token IDs in {0, …, 50,256} (context limit C = 1,024; T = 5 for this prompt).',
     params: '0',
     paramsCalc: 'Deterministic BPE merge table (50,257 entries) — no learnable weights.',
   },
@@ -52,9 +53,10 @@ const STAGE_SPEC: Record<
     formulaTex: 'x_0[t] = W_{\\mathrm{te}}[\\mathrm{id}_t] + W_{\\mathrm{pe}}[t]',
     formulaNote:
       'Looks up each token’s semantic vector in W_te and adds its learned position vector from W_pe so the attention layers know token order.',
-    shapeTex: '\\mathbb{Z}^T \\to \\mathbb{R}^{T \\times 768}',
+    shapeTex:
+      '\\begin{aligned} \\text{Lookup:}\\quad & \\underbrace{\\text{IDs}}_{(T)} \\xrightarrow{\\;W_{\\mathrm{te}}\\, (50257 \\times 768)\\;} \\underbrace{E_{\\mathrm{tok}}}_{(T \\times 768)}, \\qquad \\underbrace{\\text{pos}}_{(T)} \\xrightarrow{\\;W_{\\mathrm{pe}}\\, (1024 \\times 768)\\;} \\underbrace{E_{\\mathrm{pos}}}_{(T \\times 768)} \\\\ \\text{Sum:}\\quad & \\underbrace{E_{\\mathrm{tok}}}_{(T \\times 768)} + \\underbrace{E_{\\mathrm{pos}}}_{(T \\times 768)} = \\underbrace{x_0}_{(T \\times 768)} \\end{aligned}',
     shapeNote:
-      'Each of the T integer IDs indexes one 768-dim row, yielding a T × 768 matrix that initializes the residual stream.',
+      'Each of the T token IDs and positions selects one 768-dim row from W_te and W_pe; adding them element-wise gives the initial residual stream x_0 of shape (T × 768).',
     params: '39,383,808 (39.4M)',
     paramsCalc: 'W_te (50,257 × 768 = 38,597,376) + W_pe (1,024 × 768 = 786,432) = 39,383,808.',
   },
@@ -63,9 +65,10 @@ const STAGE_SPEC: Record<
     formulaTex: '\\mathrm{LN}_1(x) = \\gamma \\odot \\frac{x - \\mu}{\\sqrt{\\sigma^2 + \\varepsilon}} + \\beta',
     formulaNote:
       'Independently centers and scales each token’s 768-dim vector to zero mean and unit variance, then applies learned per-dimension gain γ and shift β.',
-    shapeTex: '\\mathbb{R}^{T \\times 768} \\to \\mathbb{R}^{T \\times 768}',
+    shapeTex:
+      '\\underbrace{x_{\\mathrm{in}}}_{(T \\times 768)} \\xrightarrow{\\;\\text{norm each row}\\;} \\underbrace{\\hat{x}}_{(T \\times 768)} \\odot \\underbrace{\\gamma}_{(768)} + \\underbrace{\\beta}_{(768)} = \\underbrace{\\mathrm{LN}_1(x)}_{(T \\times 768)}',
     shapeNote:
-      'Normalization runs strictly across the 768 feature dims within each token (never mixing positions), so the T × 768 shape is preserved.',
+      'Each token row (length 768) is normalized independently, then scaled by γ (768) and shifted by β (768) via broadcasting across all T rows, preserving the (T × 768) shape.',
     params: '1,536 / layer',
     paramsCalc: 'Scale γ (768) + shift β (768) = 1,536 per layer (18,432 across 12 layers).',
   },
@@ -74,9 +77,10 @@ const STAGE_SPEC: Record<
     formulaTex: '[Q, K, V] = \\mathrm{LN}_1(x)\\, W_{QKV} + b_{QKV}',
     formulaNote:
       'One fused linear projection maps every normalized token into Query, Key, and Value vectors simultaneously, then slices them across 12 parallel heads.',
-    shapeTex: '\\mathbb{R}^{T \\times 768} \\to 3 \\times \\mathbb{R}^{12 \\times T \\times 64}',
+    shapeTex:
+      '\\begin{aligned} \\text{Project:}\\quad & \\underbrace{\\mathrm{LN}_1(x)}_{(T \\times 768)} \\times \\underbrace{W_{QKV}}_{(768 \\times 2304)} + \\underbrace{b_{QKV}}_{(2304)} = \\underbrace{[Q, K, V]}_{(T \\times 2304)} \\\\ \\text{Split:}\\quad & \\underbrace{[Q, K, V]}_{(T \\times 2304)} \\xrightarrow{\\;\\text{split 3 ways, reshape 12 heads}\\;} \\underbrace{Q,\\, K,\\, V}_{\\text{each } (12 \\times T \\times 64)} \\end{aligned}',
     shapeNote:
-      'Projects 768 → 3 × 768 = 2,304 dims per token, then splits into Q, K, V and reshapes each 768-dim vector into 12 heads × 64 dims.',
+      'Matrix-multiplying (T × 768) by W_QKV (768 × 2,304) contracts the 768 dimension into (T × 2,304); splitting into Q, K, V (each T × 768) and reshaping 768 = 12 × 64 yields 12 heads of (T × 64).',
     params: '1,771,776 / layer (1.77M)',
     paramsCalc: 'W_QKV (768 × 2,304 = 1,769,472) + b_QKV (2,304) = 1,771,776 per layer (21.26M across 12 layers).',
   },
@@ -85,9 +89,10 @@ const STAGE_SPEC: Record<
     formulaTex: '\\mathrm{Attn}(Q, K, V) = \\mathrm{softmax}\\!\\left(\\frac{Q K^{\\top}}{\\sqrt{d_k}} + M_{\\mathrm{causal}}\\right) V',
     formulaNote:
       'Computes pairwise dot products QKᵀ scaled by 1/√64 = 1/8 to keep variance stable, masks future tokens (j > i) to −∞, normalizes rows with softmax, and averages V.',
-    shapeTex: '\\mathbb{R}^{12 \\times T \\times 64} \\to \\mathbb{R}^{12 \\times T \\times T} \\to \\mathbb{R}^{12 \\times T \\times 64}',
+    shapeTex:
+      '\\begin{aligned} \\text{Scores (per head):}\\quad & \\underbrace{Q_h}_{(T \\times 64)} \\times \\underbrace{K_h^{\\top}}_{(64 \\times T)} = \\underbrace{S_h}_{(T \\times T)} \\xrightarrow{\\;\\text{mask + softmax}\\;} \\underbrace{A_h}_{(T \\times T)} \\\\ \\text{Context (per head):}\\quad & \\underbrace{A_h}_{(T \\times T)} \\times \\underbrace{V_h}_{(T \\times 64)} = \\underbrace{\\mathrm{head}_h}_{(T \\times 64)} \\quad (\\text{12 heads} \\Rightarrow 12 \\times T \\times 64) \\end{aligned}',
     shapeNote:
-      'Per head, (T × 64)(64 × T) forms a T × T attention weight matrix; multiplying by V (T × 64) produces a T × 64 context vector per head.',
+      'In each head, Q_h (T × 64) × K_hᵀ (64 × T) contracts the 64-dim head axis into a (T × T) attention matrix A_h; multiplying A_h (T × T) × V_h (T × 64) produces a (T × 64) context matrix.',
     params: '0',
     paramsCalc: 'Pure tensor operations (dot products, causal mask, softmax, weighted sum) — no learnable weights.',
   },
@@ -96,9 +101,10 @@ const STAGE_SPEC: Record<
     formulaTex: '\\Delta_{\\mathrm{attn}} = \\mathrm{Concat}(\\mathrm{head}_1, \\dots, \\mathrm{head}_{12})\\, W_O + b_O',
     formulaNote:
       'Stitches all 12 head subspaces back together and mixes information across heads via W_O before writing the update into the residual stream.',
-    shapeTex: '\\mathbb{R}^{12 \\times T \\times 64} \\to \\mathbb{R}^{T \\times 768}',
+    shapeTex:
+      '\\begin{aligned} \\text{Concat:}\\quad & \\underbrace{\\mathrm{head}_1, \\dots, \\mathrm{head}_{12}}_{12 \\times (T \\times 64)} \\xrightarrow{\\;\\text{concat}\\;} \\underbrace{H}_{(T \\times 768)} \\\\ \\text{Project:}\\quad & \\underbrace{H}_{(T \\times 768)} \\times \\underbrace{W_O}_{(768 \\times 768)} + \\underbrace{b_O}_{(768)} = \\underbrace{\\Delta_{\\mathrm{attn}}}_{(T \\times 768)} \\end{aligned}',
     shapeNote:
-      'Concatenating 12 × 64 dims restores T × 768; multiplying by W_O (768 × 768) keeps the T × 768 residual-stream width.',
+      'Concatenating the 12 head outputs along the feature axis forms input H (T × 768); multiplying H (T × 768) × W_O (768 × 768) + b_O (768) produces the attention update Δ_attn of shape (T × 768).',
     params: '590,592 / layer (0.59M)',
     paramsCalc: 'W_O (768 × 768 = 589,824) + b_O (768) = 590,592 per layer (7.09M across 12 layers).',
   },
@@ -107,9 +113,10 @@ const STAGE_SPEC: Record<
     formulaTex: 'h_{\\mathrm{mid}} = x_{\\mathrm{in}} + \\Delta_{\\mathrm{attn}}',
     formulaNote:
       'Adds the attention delta directly onto the untouched residual stream, preserving an unimpeded identity highway for signals and gradients.',
-    shapeTex: '\\mathbb{R}^{T \\times 768} + \\mathbb{R}^{T \\times 768} \\to \\mathbb{R}^{T \\times 768}',
+    shapeTex:
+      '\\underbrace{x_{\\mathrm{in}}}_{(T \\times 768)} + \\underbrace{\\Delta_{\\mathrm{attn}}}_{(T \\times 768)} = \\underbrace{h_{\\mathrm{mid}}}_{(T \\times 768)}',
     shapeNote:
-      'Element-wise addition between two identically shaped T × 768 tensors; dimensions remain unchanged.',
+      'Element-wise addition between the input residual stream x_in (T × 768) and attention update Δ_attn (T × 768), yielding h_mid (T × 768).',
     params: '0',
     paramsCalc: 'Parameter-free element-wise addition.',
   },
@@ -118,9 +125,10 @@ const STAGE_SPEC: Record<
     formulaTex: '\\mathrm{LN}_2(h) = \\gamma \\odot \\frac{h - \\mu}{\\sqrt{\\sigma^2 + \\varepsilon}} + \\beta',
     formulaNote:
       'Re-normalizes each token’s updated residual vector to zero mean and unit variance before feeding it into the position-wise MLP.',
-    shapeTex: '\\mathbb{R}^{T \\times 768} \\to \\mathbb{R}^{T \\times 768}',
+    shapeTex:
+      '\\underbrace{h_{\\mathrm{mid}}}_{(T \\times 768)} \\xrightarrow{\\;\\text{norm each row}\\;} \\underbrace{\\hat{h}}_{(T \\times 768)} \\odot \\underbrace{\\gamma}_{(768)} + \\underbrace{\\beta}_{(768)} = \\underbrace{\\mathrm{LN}_2(h_{\\mathrm{mid}})}_{(T \\times 768)}',
     shapeNote:
-      'Applied independently across each token’s 768 channels, keeping the T × 768 shape intact.',
+      'Normalizes each token row of h_mid across its 768 dims and applies learned scale γ (768) and shift β (768), keeping the (T × 768) shape intact.',
     params: '1,536 / layer',
     paramsCalc: 'Scale γ (768) + shift β (768) = 1,536 per layer (18,432 across 12 layers).',
   },
@@ -129,9 +137,10 @@ const STAGE_SPEC: Record<
     formulaTex: 'z = \\mathrm{LN}_2(h_{\\mathrm{mid}})\\, W_1 + b_1',
     formulaNote:
       'Expands every token independently into a 4× wider hidden space so the MLP has capacity to detect rich nonlinear feature combinations.',
-    shapeTex: '\\mathbb{R}^{T \\times 768} \\to \\mathbb{R}^{T \\times 3072}',
+    shapeTex:
+      '\\underbrace{\\mathrm{LN}_2(h_{\\mathrm{mid}})}_{(T \\times 768)} \\times \\underbrace{W_1}_{(768 \\times 3072)} + \\underbrace{b_1}_{(3072)} = \\underbrace{z}_{(T \\times 3072)}',
     shapeNote:
-      'Multiplying each 768-dim token by W_1 (768 × 3,072) widens the feature dimension 4× to d_mlp = 3,072.',
+      'Multiplying the normalized input (T × 768) by W_1 (768 × 3,072) contracts the 768 axis and expands every token 4× to hidden pre-activation z (T × 3,072).',
     params: '2,362,368 / layer (2.36M)',
     paramsCalc: 'W_1 (768 × 3,072 = 2,359,296) + b_1 (3,072) = 2,362,368 per layer (28.35M across 12 layers).',
   },
@@ -140,9 +149,10 @@ const STAGE_SPEC: Record<
     formulaTex: '\\mathrm{GELU}(z) \\approx \\frac{z}{2}\\left(1 + \\tanh\\!\\left(\\sqrt{\\frac{2}{\\pi}}(z + 0.044715\\,z^3)\\right)\\right)',
     formulaNote:
       'Smoothly gates each hidden neuron by its Gaussian CDF weight z·Φ(z), passing strong positive activations while softly damping negative ones without ReLU’s sharp corner.',
-    shapeTex: '\\mathbb{R}^{T \\times 3072} \\to \\mathbb{R}^{T \\times 3072}',
+    shapeTex:
+      '\\underbrace{z}_{(T \\times 3072)} \\xrightarrow{\\;\\text{element-wise GELU}\\;} \\underbrace{a}_{(T \\times 3072)}',
     shapeNote:
-      'Element-wise scalar activation over all T × 3,072 hidden entries; tensor shape is unchanged.',
+      'Applies the scalar GELU nonlinearity to every entry of z (T × 3,072) independently, producing activated hidden neurons a (T × 3,072).',
     params: '0',
     paramsCalc: 'Fixed analytic activation function — no learnable weights.',
   },
@@ -151,9 +161,10 @@ const STAGE_SPEC: Record<
     formulaTex: '\\Delta_{\\mathrm{mlp}} = \\mathrm{GELU}(z)\\, W_2 + b_2',
     formulaNote:
       'Projects the 3,072 activated hidden neurons back down to the 768-dim residual space as an additive feature update for each token.',
-    shapeTex: '\\mathbb{R}^{T \\times 3072} \\to \\mathbb{R}^{T \\times 768}',
+    shapeTex:
+      '\\underbrace{a}_{(T \\times 3072)} \\times \\underbrace{W_2}_{(3072 \\times 768)} + \\underbrace{b_2}_{(768)} = \\underbrace{\\Delta_{\\mathrm{mlp}}}_{(T \\times 768)}',
     shapeNote:
-      'Multiplying by W_2 (3,072 × 768) compresses the 4× hidden width back to d_model = 768.',
+      'Multiplying activated hidden state a (T × 3,072) by W_2 (3,072 × 768) contracts the 3,072 hidden axis back down to Δ_mlp (T × 768).',
     params: '2,360,064 / layer (2.36M)',
     paramsCalc: 'W_2 (3,072 × 768 = 2,359,296) + b_2 (768) = 2,360,064 per layer (28.32M across 12 layers).',
   },
@@ -162,9 +173,10 @@ const STAGE_SPEC: Record<
     formulaTex: 'x_{\\mathrm{out}} = h_{\\mathrm{mid}} + \\Delta_{\\mathrm{mlp}}',
     formulaNote:
       'Adds the MLP update onto the residual stream, completing one Transformer block before handing off to block l + 1.',
-    shapeTex: '\\mathbb{R}^{T \\times 768} + \\mathbb{R}^{T \\times 768} \\to \\mathbb{R}^{T \\times 768}',
+    shapeTex:
+      '\\underbrace{h_{\\mathrm{mid}}}_{(T \\times 768)} + \\underbrace{\\Delta_{\\mathrm{mlp}}}_{(T \\times 768)} = \\underbrace{x_{\\mathrm{out}}}_{(T \\times 768)}',
     shapeNote:
-      'Element-wise sum of two T × 768 tensors; matching input and output shapes let all 12 blocks stack cleanly.',
+      'Element-wise sum of h_mid (T × 768) and Δ_mlp (T × 768) gives block output x_out (T × 768), so all 12 blocks stack with identical shapes.',
     params: '0',
     paramsCalc: 'Parameter-free element-wise addition.',
   },
@@ -173,9 +185,10 @@ const STAGE_SPEC: Record<
     formulaTex: 'y = \\mathrm{LN}_f(x_{12})',
     formulaNote:
       'Because Pre-LN blocks never normalize the residual stream on exit, one final LayerNorm stabilizes activations across all 12 layers before computing logits.',
-    shapeTex: '\\mathbb{R}^{T \\times 768} \\to \\mathbb{R}^{T \\times 768}',
+    shapeTex:
+      '\\underbrace{x_{12}}_{(T \\times 768)} \\xrightarrow{\\;\\text{norm each row}\\;} \\underbrace{\\hat{x}_{12}}_{(T \\times 768)} \\odot \\underbrace{\\gamma}_{(768)} + \\underbrace{\\beta}_{(768)} = \\underbrace{y}_{(T \\times 768)}',
     shapeNote:
-      'Normalizes each token across its 768 dims; output stays T × 768.',
+      'Normalizes each token row of final block output x_12 (T × 768) with final scale γ (768) and shift β (768), outputting y (T × 768).',
     params: '1,536',
     paramsCalc: 'Final scale γ (768) + shift β (768) = 1,536.',
   },
@@ -184,9 +197,10 @@ const STAGE_SPEC: Record<
     formulaTex: 'P(w_{T} \\mid w_{<T}) = \\mathrm{softmax}\\!\\left(\\frac{y_{T-1} W_{\\mathrm{te}}^{\\top}}{\\tau}\\right)',
     formulaNote:
       'Scores the last token’s final vector y_{T−1} against every vocabulary embedding via W_teᵀ, divides by temperature τ, and converts logits to next-token probabilities.',
-    shapeTex: '\\mathbb{R}^{768} \\to \\mathbb{R}^{50257}',
+    shapeTex:
+      '\\underbrace{y_{T-1}}_{(1 \\times 768)} \\times \\underbrace{W_{\\mathrm{te}}^{\\top}}_{(768 \\times 50257)} = \\underbrace{\\text{logits}}_{(1 \\times 50257)} \\xrightarrow{\\;\\text{softmax}\\;} \\underbrace{P(w_T \\mid w_{<T})}_{(1 \\times 50257)}',
     shapeNote:
-      '(1 × 768)(768 × 50,257) yields 50,257 vocabulary logits; softmax normalizes them into a probability distribution summing to 1.',
+      'Multiplying the last token vector y_{T−1} (1 × 768) by transposed embedding matrix W_teᵀ (768 × 50,257) contracts the 768 axis into 50,257 vocabulary logits, then softmax turns them into probabilities.',
     params: '0 extra (Tied W_te · 38.6M)',
     paramsCalc: 'Shares the 50,257 × 768 (38,597,376) Token Embedding matrix W_te (weight tying, no bias).',
   },
@@ -738,21 +752,17 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
           </div>
 
           <div className="drawer-note-item">
-            <div className="drawer-note-head">
-              <span className="av-readout-label">Dimensions</span>
-              <span className="drawer-shape">
-                <MathTex tex={spec.shapeTex} />
-              </span>
+            <span className="av-readout-label">Dimensions</span>
+            <div className="drawer-shape">
+              <MathTex tex={spec.shapeTex} display />
             </div>
             <p className="drawer-note-desc">{spec.shapeNote}</p>
           </div>
 
           <div className="drawer-note-item">
-            <div className="drawer-note-head">
-              <span className="av-readout-label">Parameters count</span>
-              <span className="av-mono drawer-note-val">{spec.params}</span>
-            </div>
-            <p className="drawer-note-desc av-mono drawer-note-calc">{spec.paramsCalc}</p>
+            <span className="av-readout-label">Parameters count</span>
+            <div className="drawer-note-val">{spec.params}</div>
+            <p className="drawer-note-desc drawer-note-calc">{spec.paramsCalc}</p>
           </div>
         </section>
       </div>

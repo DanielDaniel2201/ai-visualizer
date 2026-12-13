@@ -558,20 +558,12 @@ button.canvas-crumb:hover {
   gap: 6px;
 }
 
-.drawer-note-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
 .drawer-note-formula .av-math {
   font-size: 13.5px;
 }
 
 .drawer-note-val {
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--av-ink);
   font-weight: 500;
 }
@@ -584,12 +576,12 @@ button.canvas-crumb:hover {
 }
 
 .drawer-note-calc {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--av-ink-muted);
 }
 
 .drawer-shape .av-math {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--av-ink);
 }
 
