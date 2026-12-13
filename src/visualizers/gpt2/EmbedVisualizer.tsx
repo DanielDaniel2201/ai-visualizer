@@ -40,7 +40,6 @@ interface LookupRowItem {
 
 interface LookupDiagramProps {
   title: string;
-  dims: string;
   indexBadge: string;
   accent: 'primary' | 'tertiary';
   rows: LookupRowItem[];
@@ -51,7 +50,6 @@ interface LookupDiagramProps {
 
 const LookupDiagram: React.FC<LookupDiagramProps> = ({
   title,
-  dims,
   indexBadge,
   accent,
   rows,
@@ -92,9 +90,6 @@ const LookupDiagram: React.FC<LookupDiagramProps> = ({
     <div className="embed-lookup-block">
       <div className="drawer-section-head">
         <span className="av-readout-label">{title}</span>
-        <span className="av-mono" style={{ fontSize: 11, color: 'var(--av-ink-subtle)' }}>
-          {dims}
-        </span>
       </div>
 
       <svg viewBox={`0 0 ${svgW} ${svgH}`} className="av-plot-svg">
@@ -447,7 +442,6 @@ export const EmbedVisualizer: React.FC<EmbedVisualizerProps> = ({
       {/* 1. Token Embedding Lookup Table W_te (50,257 x 768) */}
       <LookupDiagram
         title="Token embedding table W_te"
-        dims="50,257 × 768"
         indexBadge={`ID ${activeId}`}
         accent="primary"
         rows={tokRows}
@@ -459,7 +453,6 @@ export const EmbedVisualizer: React.FC<EmbedVisualizerProps> = ({
       {/* 2. Learned Positional Embedding Lookup Table W_pe (1,024 x 768) */}
       <LookupDiagram
         title="Learned positional table W_pe"
-        dims="1,024 × 768"
         indexBadge={`pos ${tokenIdx}`}
         accent="tertiary"
         rows={posRows}

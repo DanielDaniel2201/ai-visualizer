@@ -1030,11 +1030,6 @@ button.canvas-crumb:hover {
   gap: 8px;
 }
 
-.stage-dim-tag {
-  font-size: 10.5px;
-  color: var(--av-ink-subtle);
-}
-
 .stage-svg-frame {
   border: 1px solid var(--av-border);
   background: var(--av-bg);

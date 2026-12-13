@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { DistributionBars, MathTex, Slider } from '../../lib';
 import { EllipsisVectorRow, SvgEllipsisStrip, getDisplaySlots } from './AttentionVisualizers';
+import { activationFill } from './VerticalBackbone';
 import { ForwardTrace, gelu } from './engine';
 
 /* ============================================================================
@@ -55,7 +56,6 @@ export const ResidualVisualizer: React.FC<{
           <span className="av-readout-label">
             Input · {kind === 'res1' ? 'Residual stream + Δ_attn' : 'Mid stream + Δ_mlp'}
           </span>
-          <span className="av-mono stage-dim-tag">768 dims · element-wise +</span>
         </div>
         <div className="gpt-vec-stack" style={{ gap: 6 }}>
           <EllipsisVectorRow
@@ -80,7 +80,6 @@ export const ResidualVisualizer: React.FC<{
       <div className="stage-visual-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">Sub-layer nudges each of the 768 dims (instead of overwriting)</span>
-          <span className="av-mono stage-dim-tag">○ before → ● after</span>
         </div>
 
         <svg viewBox={`0 0 ${svgW} ${svgH}`} className="av-plot-svg stage-svg-frame">
@@ -212,7 +211,6 @@ export const ResidualVisualizer: React.FC<{
           <span className="av-readout-label">
             Output · to {kind === 'res1' ? 'LN₂ (MLP branch)' : 'next Block / LN_f'}
           </span>
-          <span className="av-mono stage-dim-tag">768 dims</span>
         </div>
         <EllipsisVectorRow
           label={kind === 'res1' ? '= h_mid' : '= x_out'}
@@ -229,7 +227,6 @@ export const ResidualVisualizer: React.FC<{
       <div className="stage-io-block" style={{ paddingTop: 6, borderTop: '1px solid var(--av-border)' }}>
         <div className="drawer-section-head">
           <span className="av-readout-label">Residual magnitude across 12 blocks</span>
-          <span className="av-mono stage-dim-tag">‖x_out‖ grows gradually</span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: 5, alignItems: 'end', height: 58 }}>
           {trace.layers.map((l) => {
@@ -294,7 +291,6 @@ export const MlpUpVisualizer: React.FC<{
       <div className="stage-io-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">Input · from LN₂</span>
-          <span className="av-mono stage-dim-tag">768 dims</span>
         </div>
         <EllipsisVectorRow
           label="LN₂(h)"
@@ -310,7 +306,6 @@ export const MlpUpVisualizer: React.FC<{
       <div className="stage-visual-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">Expand 4× into feature-detector workspace</span>
-          <span className="av-mono stage-dim-tag">768 → 3,072 (W₁ + b₁)</span>
         </div>
 
         <svg viewBox={`0 0 ${svgW} ${svgH}`} className="av-plot-svg stage-svg-frame">
@@ -422,11 +417,6 @@ export const MlpUpVisualizer: React.FC<{
       <div className="stage-io-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">Output · Pre-activation z → to GELU</span>
-          <span className="av-mono stage-dim-tag">
-            {hoverOut !== null
-              ? `dim ${outSlots[hoverOut].label}: z = ${preAct[outSlots[hoverOut].vecIdx] >= 0 ? '+' : ''}${preAct[outSlots[hoverOut].vecIdx].toFixed(2)}`
-              : '3,072 neurons'}
-          </span>
         </div>
         <EllipsisVectorRow
           label="z (FC₁)"
@@ -491,7 +481,6 @@ export const GeluVisualizer: React.FC<{
       <div className="stage-io-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">Input · z from FC₁</span>
-          <span className="av-mono stage-dim-tag">3,072 neurons</span>
         </div>
         <EllipsisVectorRow
           label="z (in)"
@@ -507,9 +496,6 @@ export const GeluVisualizer: React.FC<{
       <div className="stage-visual-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">Element-wise gate across all 3,072 neurons</span>
-          <span className="av-mono stage-dim-tag">
-            dim {activeSlotInfo.label}: {activePre >= 0 ? '+' : ''}{activePre.toFixed(2)} → {activePost >= 0 ? '+' : ''}{activePost.toFixed(2)}
-          </span>
         </div>
 
         <svg viewBox={`0 0 ${w} ${h}`} className="av-plot-svg stage-svg-frame">
@@ -689,7 +675,6 @@ export const GeluVisualizer: React.FC<{
       <div className="stage-io-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">Output · GELU(z) → to FC₂</span>
-          <span className="av-mono stage-dim-tag">3,072 gated neurons</span>
         </div>
         <EllipsisVectorRow
           label="GELU(z)"
@@ -741,7 +726,6 @@ export const MlpDownVisualizer: React.FC<{
       <div className="stage-io-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">Input · GELU(z) from GELU</span>
-          <span className="av-mono stage-dim-tag">3,072 gated neurons</span>
         </div>
         <EllipsisVectorRow
           label="GELU(z)"
@@ -757,7 +741,6 @@ export const MlpDownVisualizer: React.FC<{
       <div className="stage-visual-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">Compress 4× back into residual space</span>
-          <span className="av-mono stage-dim-tag">3,072 → 768 (W₂ + b₂)</span>
         </div>
 
         <svg viewBox={`0 0 ${svgW} ${svgH}`} className="av-plot-svg stage-svg-frame">
@@ -863,7 +846,6 @@ export const MlpDownVisualizer: React.FC<{
       <div className="stage-io-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">Output · Δ_mlp → to Residual Add (+)</span>
-          <span className="av-mono stage-dim-tag">768 dims</span>
         </div>
         <EllipsisVectorRow
           label="Δ_mlp"
@@ -896,44 +878,473 @@ export const LmHeadVisualizer: React.FC<{
   const lastIdx = trace.preset.tokens.length - 1;
   const lastTok = trace.preset.tokens[lastIdx];
   const yFinal = trace.lnFinal[lastIdx];
-  const preds = trace.predictions;
+  const preds = trace.predictions; // sorted by descending probability
+  const dimSlots = getDisplaySlots(yFinal.length, 768);
 
-  const svgW = 540;
-  const rowH = 22;
-  const startY = 58;
-  const svgH = startY + preds.length * (rowH + 3) + 28;
+  // Order candidate columns by their real ascending GPT-2 vocabulary Token ID
+  // so W_teᵀ and Logits accurately reflect positions inside the 50,257-word vocabulary.
+  const vocabEntries = useMemo(
+    () =>
+      preds
+        .map((pred, predIdx) => ({ pred, predIdx }))
+        .sort((a, b) => a.pred.tokenId - b.pred.tokenId),
+    [preds]
+  );
 
-  const vocabStrips = useMemo(
+  const vocabCols = useMemo(
     () =>
       preds.map((p, idx) =>
-        Array.from({ length: 8 }, (_, d) => {
+        Array.from({ length: yFinal.length }, (_, d) => {
           const s = Math.sin((idx + 1) * 19.3 + d * 7.1 + p.logit);
           return s * 1.15;
         })
       ),
-    [preds]
+    [preds, yFinal.length]
   );
 
-  const activeIdx = hoverCand ?? 0;
-  const activePred = preds[activeIdx];
+  const activePredIdx = hoverCand ?? 0;
+  const activePred = preds[activePredIdx];
+  const activeVocabPos = vocabEntries.findIndex((e) => e.predIdx === activePredIdx);
+
+  // Step 1 SVG layout: y[last] (1 × 768) × W_teᵀ (768 × 50,257) = logits (1 × 50,257)
+  // Interleave an ellipsis column (…) before, between, and after non-adjacent vocab Token IDs.
+  const svgW = 800;
+  const svgH = 184;
+  const rowH = 22;
+  const matY = 54;
+  const matH = 5 * rowH; // 110 (rows: 1, 2, 3, ⋮, 768)
+  const midY = matY + matH / 2; // 109
+
+  // Left: y[last] (1 × 768)
+  const yX = 12;
+  const yCellW = 25;
+  const yEllW = 16;
+  const yColX = [yX, yX + yCellW, yX + yCellW * 2, yX + yCellW * 3 + yEllW];
+  const yW = yCellW * 4 + yEllW; // 116
+  const yBoxY = midY - 12; // 97
+
+  // Middle: W_teᵀ (768 × 50,257) with … between every non-adjacent Token ID
+  const wX = 180;
+  const wEllW = 15;
+  const wColW = 38;
+  const wStep = wColW + wEllW; // 53
+  const wColX = (idx: number) => wX + wEllW + idx * wStep;
+  const wEllX = (idx: number) => wX + idx * wStep; // 0..vocabEntries.length
+  const wW = wEllW * (vocabEntries.length + 1) + wColW * vocabEntries.length; // 280
+  const wRowY = [matY, matY + rowH, matY + rowH * 2, matY + rowH * 4];
+
+  // Right: logits (1 × 50,257) with matching … separators
+  const lX = 502;
+  const lEllW = 15;
+  const lColW = 38;
+  const lStep = lColW + lEllW; // 53
+  const lColX = (idx: number) => lX + lEllW + idx * lStep;
+  const lEllX = (idx: number) => lX + idx * lStep;
+  const lW = lEllW * (vocabEntries.length + 1) + lColW * vocabEntries.length; // 280
+  const lBoxY = midY - 12; // 97
 
   return (
     <div className="stage-flow" onMouseLeave={() => setHoverCand(null)}>
-      {/* TOP: Input from LN_f — [1, 2, 3, …, 768] */}
+      {/* STEP 1: y[last] (1 × 768) × W_teᵀ (768 × 50,257) = logits (1 × 50,257) */}
+      <div className="stage-visual-block">
+        <div className="drawer-section-head">
+          <span className="av-readout-label">
+            1. Multiply last token "{lastTok.replace(/ /g, '␣')}" by tied W_teᵀ to produce 50,257 logits
+          </span>
+        </div>
+
+        <svg viewBox={`0 0 ${svgW} ${svgH}`} className="av-plot-svg stage-svg-frame">
+          {/* Left: y[last] (1 × 768) */}
+          <text
+            x={yX + yW / 2}
+            y={17}
+            textAnchor="middle"
+            className="av-svg-label-strong"
+            style={{ fontSize: 10.5, fill: 'var(--av-ink)' }}
+          >
+            y[last] (1 × 768)
+          </text>
+          {dimSlots.map((slot, sIdx) => (
+            <text
+              key={sIdx}
+              x={yColX[sIdx] + yCellW / 2}
+              y={yBoxY - 6}
+              textAnchor="middle"
+              className="av-svg-label"
+              style={{ fontSize: 8.5 }}
+            >
+              {slot.label}
+            </text>
+          ))}
+          <text
+            x={yX + yCellW * 3 + yEllW / 2}
+            y={yBoxY - 6}
+            textAnchor="middle"
+            className="av-svg-label"
+            style={{ fontSize: 9 }}
+          >
+            …
+          </text>
+
+          {dimSlots.map((slot, sIdx) => {
+            const val = yFinal[slot.vecIdx];
+            const f = activationFill(val);
+            return (
+              <g key={sIdx}>
+                <rect
+                  x={yColX[sIdx]}
+                  y={yBoxY}
+                  width={yCellW}
+                  height={24}
+                  fill={f.color}
+                  fillOpacity={f.opacity}
+                  stroke="var(--av-border)"
+                  strokeWidth={0.6}
+                />
+                <text
+                  x={yColX[sIdx] + yCellW / 2}
+                  y={yBoxY + 15}
+                  textAnchor="middle"
+                  className="av-svg-label"
+                  style={{ fontSize: 8, fill: 'var(--av-ink)' }}
+                >
+                  {val.toFixed(1)}
+                </text>
+              </g>
+            );
+          })}
+          <rect
+            x={yX + yCellW * 3}
+            y={yBoxY}
+            width={yEllW}
+            height={24}
+            fill="var(--av-surface)"
+            stroke="var(--av-border)"
+            strokeWidth={0.6}
+          />
+          <text
+            x={yX + yCellW * 3 + yEllW / 2}
+            y={yBoxY + 15}
+            textAnchor="middle"
+            className="av-svg-label"
+            style={{ fontSize: 9 }}
+          >
+            …
+          </text>
+          <rect
+            x={yX}
+            y={yBoxY}
+            width={yW}
+            height={24}
+            fill="none"
+            stroke="var(--av-ink)"
+            strokeWidth={1.3}
+          />
+          <text
+            x={yX + yW / 2}
+            y={yBoxY + 39}
+            textAnchor="middle"
+            className="av-svg-label"
+            style={{ fontSize: 8.5 }}
+          >
+            from LN_f ("{lastTok.replace(/ /g, '␣')}")
+          </text>
+
+          {/* × operator */}
+          <text x={144} y={midY + 5} textAnchor="middle" className="av-svg-label-strong" style={{ fontSize: 15 }}>
+            ×
+          </text>
+
+          {/* Middle: W_teᵀ (768 × 50,257) */}
+          <text
+            x={wX + wW / 2}
+            y={17}
+            textAnchor="middle"
+            className="av-svg-label-strong"
+            style={{ fontSize: 10.5, fill: 'var(--av-accent-tertiary)' }}
+          >
+            Tied W_teᵀ (768 × 50,257)
+          </text>
+
+          {/* Row dim ticks: 1, 2, 3, ⋮, 768 */}
+          {dimSlots.map((slot, sIdx) => (
+            <text
+              key={sIdx}
+              x={wX - 5}
+              y={wRowY[sIdx] + 14.5}
+              textAnchor="end"
+              className="av-svg-label"
+              style={{ fontSize: 8.5 }}
+            >
+              {slot.label}
+            </text>
+          ))}
+          <text x={wX - 5} y={matY + rowH * 3 + 14.5} textAnchor="end" className="av-svg-label" style={{ fontSize: 9 }}>
+            ⋮
+          </text>
+
+          {/* Ellipsis separator columns in W_teᵀ */}
+          {Array.from({ length: vocabEntries.length + 1 }, (_, eIdx) => {
+            const ex = wEllX(eIdx);
+            return (
+              <g key={`w-ell-${eIdx}`}>
+                <text x={ex + wEllW / 2} y={46} textAnchor="middle" className="av-svg-label" style={{ fontSize: 8 }}>
+                  …
+                </text>
+                <rect
+                  x={ex}
+                  y={matY}
+                  width={wEllW}
+                  height={matH}
+                  fill="var(--av-surface)"
+                  stroke="var(--av-border)"
+                  strokeWidth={0.6}
+                />
+                <text x={ex + wEllW / 2} y={midY + 3} textAnchor="middle" className="av-svg-label" style={{ fontSize: 9 }}>
+                  …
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Candidate columns in ascending real GPT-2 Token ID order */}
+          {vocabEntries.map(({ pred, predIdx }, colIdx) => {
+            const cx = wColX(colIdx);
+            const isHi = activePredIdx === predIdx;
+            return (
+              <g
+                key={pred.tokenId}
+                style={{ cursor: 'pointer' }}
+                onMouseEnter={() => setHoverCand(predIdx)}
+              >
+                <text
+                  x={cx + wColW / 2}
+                  y={35}
+                  textAnchor="middle"
+                  className={isHi ? 'av-svg-label-strong' : 'av-svg-label'}
+                  style={{
+                    fontSize: 8.5,
+                    fill: isHi ? 'var(--av-accent-primary)' : 'var(--av-ink)',
+                  }}
+                >
+                  {pred.token.trim()}
+                </text>
+                <text
+                  x={cx + wColW / 2}
+                  y={46}
+                  textAnchor="middle"
+                  className="av-svg-label"
+                  style={{
+                    fontSize: 7.5,
+                    fill: isHi ? 'var(--av-accent-primary)' : 'var(--av-ink-subtle)',
+                  }}
+                >
+                  #{pred.tokenId}
+                </text>
+                {dimSlots.map((slot, sIdx) => {
+                  const val = vocabCols[predIdx][slot.vecIdx];
+                  const f = activationFill(val);
+                  return (
+                    <g key={sIdx}>
+                      <rect
+                        x={cx}
+                        y={wRowY[sIdx]}
+                        width={wColW}
+                        height={rowH}
+                        fill={f.color}
+                        fillOpacity={isHi ? f.opacity : f.opacity * 0.45}
+                        stroke="var(--av-border)"
+                        strokeWidth={0.6}
+                      />
+                      <text
+                        x={cx + wColW / 2}
+                        y={wRowY[sIdx] + 14}
+                        textAnchor="middle"
+                        className="av-svg-label"
+                        style={{
+                          fontSize: 8,
+                          fill: isHi ? 'var(--av-ink)' : 'var(--av-ink-muted)',
+                        }}
+                      >
+                        {val.toFixed(1)}
+                      </text>
+                    </g>
+                  );
+                })}
+                <rect
+                  x={cx}
+                  y={matY + rowH * 3}
+                  width={wColW}
+                  height={rowH}
+                  fill="var(--av-surface)"
+                  stroke="var(--av-border)"
+                  strokeWidth={0.6}
+                />
+                <text
+                  x={cx + wColW / 2}
+                  y={matY + rowH * 3 + 14}
+                  textAnchor="middle"
+                  className="av-svg-label"
+                  style={{ fontSize: 9 }}
+                >
+                  ⋮
+                </text>
+              </g>
+            );
+          })}
+
+          <rect x={wX} y={matY} width={wW} height={matH} fill="none" stroke="var(--av-border-strong)" strokeWidth={1} pointerEvents="none" />
+          {activeVocabPos >= 0 && (
+            <rect
+              x={wColX(activeVocabPos)}
+              y={matY}
+              width={wColW}
+              height={matH}
+              fill="none"
+              stroke="var(--av-accent-primary)"
+              strokeWidth={1.6}
+              pointerEvents="none"
+            />
+          )}
+
+          {/* = operator */}
+          <text x={481} y={midY + 5} textAnchor="middle" className="av-svg-label-strong" style={{ fontSize: 15 }}>
+            =
+          </text>
+
+          {/* Right: logits (1 × 50,257) with matching … separators */}
+          <text
+            x={lX + lW / 2}
+            y={17}
+            textAnchor="middle"
+            className="av-svg-label-strong"
+            style={{ fontSize: 10.5, fill: 'var(--av-accent-primary)' }}
+          >
+            Logits (1 × 50,257)
+          </text>
+
+          {Array.from({ length: vocabEntries.length + 1 }, (_, eIdx) => {
+            const ex = lEllX(eIdx);
+            return (
+              <g key={`l-ell-${eIdx}`}>
+                <text x={ex + lEllW / 2} y={lBoxY - 6} textAnchor="middle" className="av-svg-label" style={{ fontSize: 8 }}>
+                  …
+                </text>
+                <rect
+                  x={ex}
+                  y={lBoxY}
+                  width={lEllW}
+                  height={24}
+                  fill="var(--av-surface)"
+                  stroke="var(--av-border)"
+                  strokeWidth={0.7}
+                />
+                <text x={ex + lEllW / 2} y={lBoxY + 15.5} textAnchor="middle" className="av-svg-label" style={{ fontSize: 8.5 }}>
+                  …
+                </text>
+              </g>
+            );
+          })}
+
+          {vocabEntries.map(({ pred, predIdx }, colIdx) => {
+            const cx = lColX(colIdx);
+            const isHi = activePredIdx === predIdx;
+            const isTop = predIdx === 0;
+            return (
+              <g
+                key={pred.tokenId}
+                style={{ cursor: 'pointer' }}
+                onMouseEnter={() => setHoverCand(predIdx)}
+              >
+                <text
+                  x={cx + lColW / 2}
+                  y={lBoxY - 17}
+                  textAnchor="middle"
+                  className={isHi ? 'av-svg-label-strong' : 'av-svg-label'}
+                  style={{
+                    fontSize: 8.5,
+                    fill: isHi ? 'var(--av-accent-primary)' : 'var(--av-ink)',
+                  }}
+                >
+                  {pred.token.trim()}
+                </text>
+                <text
+                  x={cx + lColW / 2}
+                  y={lBoxY - 6}
+                  textAnchor="middle"
+                  className="av-svg-label"
+                  style={{
+                    fontSize: 7.5,
+                    fill: isHi ? 'var(--av-accent-primary)' : 'var(--av-ink-subtle)',
+                  }}
+                >
+                  #{pred.tokenId}
+                </text>
+                <rect
+                  x={cx}
+                  y={lBoxY}
+                  width={lColW}
+                  height={24}
+                  fill={isTop ? 'var(--av-accent-soft)' : 'var(--av-bg)'}
+                  stroke={isHi ? 'var(--av-accent-primary)' : 'var(--av-border)'}
+                  strokeWidth={isHi ? 1.6 : 0.7}
+                />
+                <text
+                  x={cx + lColW / 2}
+                  y={lBoxY + 15.5}
+                  textAnchor="middle"
+                  className={isHi || isTop ? 'av-svg-label-strong' : 'av-svg-label'}
+                  style={{
+                    fontSize: 9.5,
+                    fill: isTop || isHi ? 'var(--av-accent-primary)' : 'var(--av-ink)',
+                  }}
+                >
+                  {pred.logit.toFixed(1)}
+                </text>
+              </g>
+            );
+          })}
+
+          <rect
+            x={lX}
+            y={lBoxY}
+            width={lW}
+            height={24}
+            fill="none"
+            stroke="var(--av-border-strong)"
+            strokeWidth={1}
+            pointerEvents="none"
+          />
+          <text
+            x={lX + lW / 2}
+            y={lBoxY + 39}
+            textAnchor="middle"
+            className="av-svg-label"
+            style={{ fontSize: 8.5 }}
+          >
+            non-adjacent slices across vocab IDs 0 … 50,256
+          </text>
+        </svg>
+
+        <div className="drawer-calc drawer-calc--fixed">
+          <span className="av-mono" style={{ fontSize: 12, color: 'var(--av-ink-muted)' }}>
+            <strong style={{ color: 'var(--av-accent-primary)' }}>
+              "{activePred.token.trim()}" (ID #{activePred.tokenId})
+            </strong>
+            : logit <strong style={{ color: 'var(--av-ink)' }}>{activePred.logit.toFixed(1)}</strong> ÷ τ(
+            {temperature.toFixed(2)}) ={' '}
+            <strong style={{ color: 'var(--av-ink)' }}>{(activePred.logit / temperature).toFixed(2)}</strong> → softmax{' '}
+            <strong style={{ color: 'var(--av-accent-primary)' }}>{(activePred.prob * 100).toFixed(1)}%</strong>
+          </span>
+        </div>
+      </div>
+
+      {/* STEP 2: Temperature Scaling & Softmax → Sample Next Token */}
       <div className="stage-io-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">
-            Input · last token "{lastTok.replace(/ /g, '␣')}" from LN_f
+            2. Scale logits by ÷ τ, apply softmax over all 50,257 words &amp; sample next token
           </span>
-          <span className="av-mono stage-dim-tag">768 dims</span>
-        </div>
-        <EllipsisVectorRow label="y[last]" values={yFinal} totalDim={768} showHeaders />
-      </div>
-
-      {/* MIDDLE: Score against tied W_te^T (50,257 × 768) -> Logits -> ÷ τ & Softmax */}
-      <div className="stage-visual-block">
-        <div className="drawer-section-head">
-          <span className="av-readout-label">Compare y (768d) against all 50,257 vocab words</span>
           <Slider
             label="τ"
             value={temperature}
@@ -942,205 +1353,6 @@ export const LmHeadVisualizer: React.FC<{
             step={0.05}
             onChange={onChangeTemperature}
           />
-        </div>
-
-        <svg viewBox={`0 0 ${svgW} ${svgH}`} className="av-plot-svg stage-svg-frame">
-          <defs>
-            <marker id="lm-arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="4.5" markerHeight="4.5" orient="auto">
-              <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--av-accent-primary)" />
-            </marker>
-          </defs>
-
-          {/* Column Headers */}
-          <text x={66} y={18} textAnchor="middle" className="av-svg-label-strong" style={{ fontSize: 9.5 }}>
-            1. Vector y (768)
-          </text>
-          <text x={224} y={18} textAnchor="middle" className="av-svg-label-strong" style={{ fontSize: 9.5 }}>
-            2. Tied W_teᵀ (50,257 × 768)
-          </text>
-          <text x={356} y={18} textAnchor="middle" className="av-svg-label-strong" style={{ fontSize: 9.5 }}>
-            3. Logit
-          </text>
-          <text x={464} y={18} textAnchor="middle" className="av-svg-label-strong" style={{ fontSize: 9.5, fill: 'var(--av-accent-primary)' }}>
-            4. Softmax(÷{temperature.toFixed(2)})
-          </text>
-
-          {/* Left: y[last] box using [1, 2, 3, ..., 768] */}
-          <g transform={`translate(14, ${startY + 46})`}>
-            <SvgEllipsisStrip
-              x={0}
-              y={0}
-              w={104}
-              h={19}
-              values={yFinal}
-              totalDim={768}
-              showDimHeaders
-              borderColor="var(--av-ink)"
-            />
-            <text x={52} y={33} textAnchor="middle" className="av-svg-label" style={{ fontSize: 8.5 }}>
-              "{lastTok.replace(/ /g, '␣')}" · dot product
-            </text>
-          </g>
-
-          {/* Candidate rows in tied W_te^T */}
-          <rect
-            x={146}
-            y={startY - 6}
-            width={156}
-            height={preds.length * (rowH + 3) + 22}
-            fill="var(--av-surface)"
-            fillOpacity={0.55}
-            stroke="var(--av-border-strong)"
-            strokeWidth={0.9}
-          />
-          <text x={255} y={startY - 10} textAnchor="middle" className="av-svg-label" style={{ fontSize: 8 }}>
-            1 · 2 · 3 · … · 768
-          </text>
-
-          {preds.map((p, i) => {
-            const y = startY + i * (rowH + 3);
-            const midY = y + rowH / 2;
-            const isTop = i === 0;
-            const isHi = hoverCand === i;
-            const isDimmed = hoverCand !== null && hoverCand !== i;
-            const barW = Math.max(3, p.prob * 78);
-
-            return (
-              <g
-                key={p.token}
-                opacity={isDimmed ? 0.35 : 1}
-                style={{ cursor: 'default' }}
-                onMouseEnter={() => setHoverCand(i)}
-              >
-                <path
-                  d={`M 118 ${startY + 55} C 132 ${startY + 55}, 132 ${midY}, 145 ${midY}`}
-                  fill="none"
-                  stroke={isTop || isHi ? 'var(--av-accent-primary)' : 'var(--av-border-strong)'}
-                  strokeWidth={isHi ? 1.5 : isTop ? 1.2 : 0.75}
-                />
-
-                {(isTop || isHi) && (
-                  <rect
-                    x={147}
-                    y={y}
-                    width={154}
-                    height={rowH}
-                    fill="var(--av-bg)"
-                    stroke={isHi ? 'var(--av-ink)' : 'var(--av-accent-primary)'}
-                    strokeWidth={isHi ? 1.1 : 0.9}
-                  />
-                )}
-
-                <text
-                  x={208}
-                  y={y + 14.5}
-                  textAnchor="end"
-                  className={isTop || isHi ? 'av-svg-label-strong' : 'av-svg-label'}
-                  style={{
-                    fontSize: 10,
-                    fill: isTop || isHi ? 'var(--av-accent-primary)' : 'var(--av-ink)',
-                  }}
-                >
-                  "{p.token.trim()}"
-                </text>
-
-                <SvgEllipsisStrip
-                  x={216}
-                  y={y + 4}
-                  w={78}
-                  h={rowH - 8}
-                  values={vocabStrips[i]}
-                  totalDim={768}
-                  borderColor="var(--av-border)"
-                />
-
-                <line
-                  x1={302}
-                  y1={midY}
-                  x2={328}
-                  y2={midY}
-                  stroke={isTop || isHi ? 'var(--av-accent-primary)' : 'var(--av-border-strong)'}
-                  strokeWidth={1}
-                />
-
-                <rect
-                  x={330}
-                  y={y + 2}
-                  width={52}
-                  height={rowH - 4}
-                  fill="var(--av-bg)"
-                  stroke={isHi ? 'var(--av-ink)' : 'var(--av-border)'}
-                  strokeWidth={0.85}
-                />
-                <text
-                  x={356}
-                  y={y + 14}
-                  textAnchor="middle"
-                  className={isTop || isHi ? 'av-svg-label-strong' : 'av-svg-label'}
-                  style={{ fontSize: 10, fill: 'var(--av-ink)' }}
-                >
-                  {p.logit.toFixed(1)}
-                </text>
-
-                <line
-                  x1={382}
-                  y1={midY}
-                  x2={406}
-                  y2={midY}
-                  stroke={isTop || isHi ? 'var(--av-accent-primary)' : 'var(--av-border-strong)'}
-                  strokeWidth={1}
-                  markerEnd={isTop || isHi ? 'url(#lm-arr)' : undefined}
-                />
-
-                <rect x={410} y={y + 5} width={78} height={rowH - 10} fill="var(--av-surface)" />
-                <rect
-                  x={410}
-                  y={y + 5}
-                  width={barW}
-                  height={rowH - 10}
-                  fill={isTop ? 'var(--av-accent-primary)' : 'var(--av-accent-secondary)'}
-                  fillOpacity={isTop ? 0.9 : 0.7}
-                />
-                <text
-                  x={494}
-                  y={y + 14.5}
-                  className={isTop || isHi ? 'av-svg-label-strong' : 'av-svg-label'}
-                  style={{
-                    fontSize: 9.5,
-                    fill: isTop ? 'var(--av-accent-primary)' : 'var(--av-ink)',
-                  }}
-                >
-                  {(p.prob * 100).toFixed(1)}%
-                </text>
-              </g>
-            );
-          })}
-
-          <text
-            x={224}
-            y={startY + preds.length * (rowH + 3) + 10}
-            textAnchor="middle"
-            className="av-svg-label"
-            style={{ fontSize: 9.5 }}
-          >
-            ⋮  (50,251 other words in vocab)
-          </text>
-        </svg>
-
-        <div className="drawer-calc drawer-calc--fixed">
-          <span className="av-mono" style={{ fontSize: 11.5, color: 'var(--av-ink-muted)' }}>
-            "{activePred.token.trim()}": logit <strong style={{ color: 'var(--av-ink)' }}>{activePred.logit.toFixed(1)}</strong> ÷ τ({temperature.toFixed(2)}) = <strong style={{ color: 'var(--av-ink)' }}>{(activePred.logit / temperature).toFixed(2)}</strong> → <strong style={{ color: 'var(--av-accent-primary)' }}>{(activePred.prob * 100).toFixed(1)}%</strong>
-          </span>
-        </div>
-      </div>
-
-      {/* BOTTOM: Final Next-Token Probability Output */}
-      <div className="stage-io-block">
-        <div className="drawer-section-head">
-          <span className="av-readout-label">Output · Next token probabilities</span>
-          <span className="av-mono stage-dim-tag">
-            top prediction: "{preds[0].token.trim()}" ({(preds[0].prob * 100).toFixed(1)}%)
-          </span>
         </div>
         <DistributionBars
           items={preds.map((p, idx) => ({

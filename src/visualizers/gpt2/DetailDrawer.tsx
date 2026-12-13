@@ -557,9 +557,6 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
           <div className="drawer-block">
             <div className="drawer-section-head">
               <span className="av-readout-label">12 parallel heads (from QKV split · 64 dims each)</span>
-              <span className="av-mono" style={{ fontSize: 11.5, color: 'var(--av-accent-primary)' }}>
-                Head {headIdx + 1}
-              </span>
             </div>
             <div className="gpt-head-grid">
               {layer.heads.map((h) => (
@@ -628,7 +625,6 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                   <span className="av-readout-label">
                     Input · "{activeTok.replace(/ /g, '␣')}" {inSource}
                   </span>
-                  <span className="av-mono stage-dim-tag">1 token × 768 dims</span>
                 </div>
                 <EllipsisVectorRow
                   label="In"
@@ -648,7 +644,6 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
                   <span className="av-readout-label">
                     Recenter &amp; rescale within "{activeTok.replace(/ /g, '␣')}"
                   </span>
-                  <span className="av-mono stage-dim-tag">normalized across all 768 dims</span>
                 </div>
                 <LayerNormShiftVisual
                   raw={inputVec}
@@ -663,7 +658,6 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
               <div className="stage-io-block">
                 <div className="drawer-section-head">
                   <span className="av-readout-label">Output · {outTarget}</span>
-                  <span className="av-mono stage-dim-tag">768 dims · μ=0, σ=1</span>
                 </div>
                 <EllipsisVectorRow
                   label={outLabel}

@@ -45,7 +45,7 @@ export interface PromptPreset {
   label: string;
   tokens: string[];
   tokenIds: number[];
-  nextCandidates: { token: string; baseLogit: number }[];
+  nextCandidates: { token: string; tokenId: number; baseLogit: number }[];
 }
 
 export const FIXED_PROMPT: PromptPreset = {
@@ -54,12 +54,11 @@ export const FIXED_PROMPT: PromptPreset = {
   tokens: ['Att', 'ention', ' is', ' all', ' you'],
   tokenIds: [8086, 1463, 318, 477, 345],
   nextCandidates: [
-    { token: ' need', baseLogit: 10.6 },
-    { token: ' have', baseLogit: 6.8 },
-    { token: ' want', baseLogit: 6.2 },
-    { token: ' get', baseLogit: 5.5 },
-    { token: ' require', baseLogit: 5.0 },
-    { token: ' really', baseLogit: 4.4 },
+    { token: ' need', tokenId: 761, baseLogit: 10.6 },
+    { token: ' have', tokenId: 423, baseLogit: 6.8 },
+    { token: ' want', tokenId: 765, baseLogit: 6.2 },
+    { token: ' get', tokenId: 651, baseLogit: 5.5 },
+    { token: ' require', tokenId: 2421, baseLogit: 5.0 },
   ],
 };
 
@@ -112,7 +111,7 @@ export interface ForwardTrace {
   x0: number[][]; // [T, dViz] = tokEmb + posEmb
   layers: LayerTrace[];
   lnFinal: number[][]; // [T, dViz]
-  predictions: { token: string; logit: number; prob: number }[];
+  predictions: { token: string; tokenId: number; logit: number; prob: number }[];
 }
 
 // Seeded PRNG (mulberry32) for deterministic, realistic weight matrices
@@ -312,6 +311,7 @@ export function runGpt2Forward(preset: PromptPreset, temperature = 1.0): Forward
   const sumExp = exps.reduce((a, b) => a + b, 0);
   const predictions = preset.nextCandidates.map((c, i) => ({
     token: c.token,
+    tokenId: c.tokenId,
     logit: c.baseLogit,
     prob: exps[i] / sumExp,
   }));

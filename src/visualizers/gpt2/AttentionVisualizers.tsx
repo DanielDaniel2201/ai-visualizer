@@ -276,7 +276,6 @@ export const QkvVisualizer: React.FC<{
       <div className="stage-io-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">Input · from LN₁</span>
-          <span className="av-mono stage-dim-tag">1 token × 768 dims</span>
         </div>
         <EllipsisVectorRow label="LN₁(x)" values={input} totalDim={768} showHeaders />
       </div>
@@ -285,7 +284,6 @@ export const QkvVisualizer: React.FC<{
       <div className="stage-visual-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">1. Project into Q, K, V (768 each) → 2. Split into 12 heads (64 each)</span>
-          <span className="av-mono stage-dim-tag">12 × 64 = 768</span>
         </div>
 
         <svg viewBox={`0 0 ${svgW} ${svgH}`} className="av-plot-svg stage-svg-frame">
@@ -487,7 +485,6 @@ export const QkvVisualizer: React.FC<{
       <div className="stage-io-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">Output · Head {headIdx + 1} slice → to Causal MHA</span>
-          <span className="av-mono stage-dim-tag">dims {sliceStart}–{sliceEnd} (64 dims each)</span>
         </div>
         <div className="gpt-vec-stack" style={{ gap: 6 }}>
           <div onMouseEnter={() => setHoverBranch('q')}>
@@ -529,10 +526,11 @@ export const QkvVisualizer: React.FC<{
 
 /* ============================================================================
  * Stage 5: Causal Multi-Head Attention (MHA)
- * Top:    Active token's Query q[t] + All tokens' Keys k[j] & Values v[j] (64 dims each)
- * Middle: Visual Q·K match -> Causal mask -> Softmax weights -> Weighted V sum
- *         + Compact interactive T×T causal attention matrix
- * Bottom: Blended Head Output vector [1, 2, 3, …, 64] handed to W_O
+ * Directly mirrors the formula for Head h (receiving Q_h, K_h, V_h of shape T×64 from QKV):
+ *   1. S_h = (Q_h × K_hᵀ) / √64            — Matrix multiply & scale
+ *   2. A_h = softmax(S_h + M_causal)       — Add causal mask (−∞) & row softmax
+ *   3. head_h = A_h × V_h                  — Multiply weights by Values V_h
+ * Bottom: Active token's 64-dim Head h output vector handed to W_O
  * ============================================================================ */
 export const MhaVisualizer: React.FC<{
   trace: ForwardTrace;
@@ -540,21 +538,19 @@ export const MhaVisualizer: React.FC<{
   tokenIdx: number;
   onSelectToken: (idx: number) => void;
 }> = ({ trace, headIdx, tokenIdx, onSelectToken }) => {
-  const [hoverSrc, setHoverSrc] = useState<number | null>(null);
-  const [hoverSlot, setHoverSlot] = useState<number | null>(null);
   const [hoverCell, setHoverCell] = useState<{ r: number; c: number } | null>(null);
+  const [hoverSlot, setHoverSlot] = useState<number | null>(null);
 
   const layer = trace.layers[0];
   const head = layer.heads[headIdx];
   const tokens = trace.preset.tokens;
   const T = tokens.length;
 
-  const qVec = head.q[tokenIdx];
   const weightsRow = head.weights[tokenIdx];
-  const scoresRow = head.scores[tokenIdx];
   const contextVec = head.context[tokenIdx];
   const headSlots = getDisplaySlots(contextVec.length, 64);
 
+  // Default inspected cell in S_h / A_h: active token row × highest-weight allowed key
   let defaultCol = 0;
   weightsRow.forEach((w, idx) => {
     if (idx <= tokenIdx && w > weightsRow[defaultCol]) defaultCol = idx;
@@ -562,262 +558,978 @@ export const MhaVisualizer: React.FC<{
   const inspected = hoverCell ?? { r: tokenIdx, c: defaultCol };
   const inspectedMasked = inspected.c > inspected.r;
 
-  const svgW = 540;
-  const svgH = 304;
-  const leftGutter = 72;
-  const rightPad = 14;
-  const gridW = svgW - leftGutter - rightPad;
-  const gridCenterX = leftGutter + gridW / 2;
-  const colSpan = gridW / T;
-  const colCenter = (j: number) => leftGutter + colSpan * (j + 0.5);
-  const stripW = Math.min(74, colSpan - 12);
-
-  const qY = 28;
-  const keyY = 110;
-  const valY = 192;
-  const sumY = 264;
-
   const activeSlot = hoverSlot ?? 0;
   const activeSlotInfo = headSlots[activeSlot];
 
+  const shortTok = (t: string) => t.replace(/ /g, '␣');
+
+  const svgW = 760;
+  const rowH = 22;
+  const matY = 44;
+  const matH = T * rowH; // 110
+  const midY = matY + matH / 2;
+
+  // Step 1 layout: Q_h (T×64) × K_hᵀ (64×T) ÷ √64 = S_h (T×T)
+  const qX = 58;
+  const qCellW = 30;
+  const qEllW = 24;
+  const qColX = [qX, qX + qCellW, qX + qCellW * 2, qX + qCellW * 3 + qEllW];
+  const qW = qCellW * 4 + qEllW; // 144
+
+  const ktX = 250;
+  const ktColW = 34;
+  const ktW = ktColW * T; // 170
+  const ktRowH = 22;
+  const ktRowY = [matY, matY + ktRowH, matY + ktRowH * 2, matY + ktRowH * 4]; // gap at index 3 for ⋮
+
+  const s1X = 492;
+  const s1ColW = 50;
+  const s1W = s1ColW * T; // 250
+
+  // Step 2 layout: S_h (T×T) + M_causal (T×T) -> softmax -> A_h (T×T)
+  const s2X = 56;
+  const s2ColW = 42;
+  const s2W = s2ColW * T; // 210
+
+  const mX = 294;
+  const mColW = 32;
+  const mW = mColW * T; // 160
+
+  const a2X = 526;
+  const a2ColW = 42;
+  const a2W = a2ColW * T; // 210
+
+  // Step 3 layout: A_h (T×T) × V_h (T×64) = head_h (T×64)
+  const a3X = 56;
+  const a3ColW = 34;
+  const a3W = a3ColW * T; // 170
+
+  const vX = 304;
+  const vCellW = 35;
+  const vEllW = 26;
+  const vColX = [vX, vX + vCellW, vX + vCellW * 2, vX + vCellW * 3 + vEllW];
+  const vW = vCellW * 4 + vEllW; // 166
+
+  const outX = 550;
+  const outCellW = 40;
+  const outEllW = 30;
+  const outColX = [outX, outX + outCellW, outX + outCellW * 2, outX + outCellW * 3 + outEllW];
+  const outW = outCellW * 4 + outEllW; // 190
+
   return (
-    <div className="stage-flow" onMouseLeave={() => { setHoverSrc(null); setHoverSlot(null); }}>
-      {/* TOP + MIDDLE: Intuitive Q -> K -> Weight -> V -> Sum diagram */}
+    <div
+      className="stage-flow"
+      onMouseLeave={() => {
+        setHoverCell(null);
+        setHoverSlot(null);
+      }}
+    >
+      {/* ==================== STEP 1: S_h = (Q_h × K_hᵀ) / √64 ==================== */}
       <div className="stage-visual-block">
         <div className="drawer-section-head">
-          <span className="av-readout-label">How "{tokens[tokenIdx].replace(/ /g, '␣')}" gathers context</span>
-          <span className="av-mono stage-dim-tag">each Q, K, V is 64 dims</span>
+          <span className="av-readout-label">
+            1. Dot-product scores &amp; scaling — Head {headIdx + 1} receives Q, K, V (each {T} × 64) from QKV
+          </span>
         </div>
 
         <svg
-          viewBox={`0 0 ${svgW} ${svgH}`}
+          viewBox={`0 0 ${svgW} 170`}
           className="av-plot-svg stage-svg-frame"
-          onMouseLeave={() => setHoverSrc(null)}
+          onMouseLeave={() => setHoverCell(null)}
         >
-          {/* Row 1: Active Query q[t] from QKV */}
+          {/* Q_h (T × 64) */}
           <text
-            x={gridCenterX}
-            y={14}
+            x={qX + qW / 2}
+            y={18}
             textAnchor="middle"
             className="av-svg-label-strong"
-            style={{ fontSize: 10, fill: 'var(--av-accent-primary)' }}
+            style={{ fontSize: 10.5, fill: 'var(--av-accent-primary)' }}
           >
-            Query q[{tokenIdx}] · "{tokens[tokenIdx].replace(/ /g, '␣')}" (64 dims)
+            Q ({T} × 64)
           </text>
-          <SvgEllipsisStrip
-            x={gridCenterX - 64}
-            y={qY}
-            w={128}
-            h={17}
-            values={qVec}
-            totalDim={64}
-            showDimHeaders
-            borderColor="var(--av-accent-primary)"
-          />
-
-          {/* Step labels in dedicated left gutter */}
-          <text x={10} y={76} className="av-svg-label" style={{ fontSize: 8.5 }}>
-            1. Match
-          </text>
-          <text x={10} y={121} className="av-svg-label" style={{ fontSize: 8.5 }}>
-            Keys K
-          </text>
-          <text x={10} y={161.5} className="av-svg-label" style={{ fontSize: 8.5 }}>
-            2. Weight
-          </text>
-          <text x={10} y={203} className="av-svg-label" style={{ fontSize: 8.5 }}>
-            Values V
-          </text>
-          <text x={10} y={267} className="av-svg-label" style={{ fontSize: 8.5 }}>
-            3. Blend
+          {headSlots.map((slot, sIdx) => (
+            <text
+              key={sIdx}
+              x={qColX[sIdx] + qCellW / 2}
+              y={35}
+              textAnchor="middle"
+              className="av-svg-label"
+              style={{ fontSize: 8.5 }}
+            >
+              {slot.label}
+            </text>
+          ))}
+          <text
+            x={qX + qCellW * 3 + qEllW / 2}
+            y={35}
+            textAnchor="middle"
+            className="av-svg-label"
+            style={{ fontSize: 9 }}
+          >
+            …
           </text>
 
-          {/* Lines Q -> K and V -> Sum */}
-          {tokens.map((tok, j) => {
-            const cx = colCenter(j);
-            const masked = j > tokenIdx;
-            const w = weightsRow[j];
-            const isHi = hoverSrc === j;
-            const isDimmed = hoverSrc !== null && hoverSrc !== j;
-
+          {tokens.map((tok, r) => {
+            const ry = matY + r * rowH;
+            const isRowHi = inspected.r === r;
             return (
-              <g
-                key={j}
-                opacity={isDimmed ? 0.3 : 1}
-                onMouseEnter={() => setHoverSrc(j)}
-                style={{ cursor: 'pointer' }}
-                onClick={() => onSelectToken(j)}
-              >
-                {/* Q -> K curve */}
-                <path
-                  d={`M ${gridCenterX} ${qY + 17} C ${gridCenterX} 72, ${cx} 72, ${cx} ${keyY - 14}`}
-                  fill="none"
-                  stroke={masked ? 'var(--av-border-strong)' : 'var(--av-accent-primary)'}
-                  strokeWidth={masked ? 1 : Math.max(1.1, w * 5.2)}
-                  strokeOpacity={masked ? 0.45 : Math.max(0.28, w * 1.15)}
-                  strokeDasharray={masked ? '3 3' : undefined}
-                />
-
-                {/* Token label above Key */}
+              <g key={r} style={{ cursor: 'pointer' }} onClick={() => onSelectToken(r)}>
                 <text
-                  x={cx}
-                  y={keyY - 4}
-                  textAnchor="middle"
-                  className={j === tokenIdx || isHi ? 'av-svg-label-strong' : 'av-svg-label'}
+                  x={qX - 6}
+                  y={ry + 14.5}
+                  textAnchor="end"
+                  className={isRowHi ? 'av-svg-label-strong' : 'av-svg-label'}
                   style={{
                     fontSize: 9.5,
-                    fill: masked
-                      ? 'var(--av-ink-subtle)'
-                      : j === tokenIdx
-                        ? 'var(--av-accent-primary)'
-                        : 'var(--av-ink)',
+                    fill: isRowHi ? 'var(--av-accent-primary)' : 'var(--av-ink-muted)',
                   }}
                 >
-                  {tok.replace(/ /g, '␣')}
+                  {shortTok(tok)}
                 </text>
-
-                {/* Key strip k[j] (1, 2, 3, ..., 64) */}
-                <SvgEllipsisStrip
-                  x={cx - stripW / 2}
-                  y={keyY}
-                  w={stripW}
-                  h={15}
-                  values={head.k[j]}
-                  totalDim={64}
-                  borderColor={masked ? 'var(--av-border)' : 'var(--av-accent-tertiary)'}
-                  opacityScale={masked ? 0.25 : 0.9}
-                />
-
-                {/* Weight badge between Key and Value */}
-                <line
-                  x1={cx}
-                  y1={keyY + 15}
-                  x2={cx}
-                  y2={valY - 2}
-                  stroke={masked ? 'var(--av-border)' : 'var(--av-accent-primary)'}
-                  strokeWidth={masked ? 0.8 : Math.max(1, w * 4)}
-                  strokeOpacity={masked ? 0.4 : 0.75}
-                  strokeDasharray={masked ? '2 2' : undefined}
-                />
+                {headSlots.map((slot, sIdx) => {
+                  const val = head.q[r][slot.vecIdx];
+                  const f = activationFill(val);
+                  return (
+                    <g key={sIdx}>
+                      <rect
+                        x={qColX[sIdx]}
+                        y={ry}
+                        width={qCellW}
+                        height={rowH}
+                        fill={f.color}
+                        fillOpacity={isRowHi ? f.opacity : f.opacity * 0.45}
+                        stroke="var(--av-border)"
+                        strokeWidth={0.6}
+                      />
+                      <text
+                        x={qColX[sIdx] + qCellW / 2}
+                        y={ry + 14}
+                        textAnchor="middle"
+                        className="av-svg-label"
+                        style={{
+                          fontSize: 8,
+                          fill: isRowHi ? 'var(--av-ink)' : 'var(--av-ink-muted)',
+                        }}
+                      >
+                        {val.toFixed(1)}
+                      </text>
+                    </g>
+                  );
+                })}
                 <rect
-                  x={cx - 25}
-                  y={148}
-                  width={50}
-                  height={20}
-                  fill={masked ? 'var(--av-surface)' : 'var(--av-bg)'}
-                  stroke={
-                    masked
-                      ? 'var(--av-border)'
-                      : isHi
-                        ? 'var(--av-ink)'
-                        : 'var(--av-accent-primary)'
-                  }
-                  strokeWidth={isHi ? 1.3 : 0.9}
+                  x={qX + qCellW * 3}
+                  y={ry}
+                  width={qEllW}
+                  height={rowH}
+                  fill="var(--av-surface)"
+                  stroke="var(--av-border)"
+                  strokeWidth={0.6}
                 />
                 <text
-                  x={cx}
-                  y={161.5}
+                  x={qX + qCellW * 3 + qEllW / 2}
+                  y={ry + 14}
                   textAnchor="middle"
-                  className={masked ? 'av-svg-label' : 'av-svg-label-strong'}
-                  style={{
-                    fontSize: 9.5,
-                    fill: masked ? 'var(--av-ink-subtle)' : 'var(--av-accent-primary)',
-                  }}
+                  className="av-svg-label"
+                  style={{ fontSize: 9 }}
                 >
-                  {masked ? 'masked' : `${(w * 100).toFixed(0)}%`}
+                  …
                 </text>
-
-                {/* Value strip v[j] (1, 2, 3, ..., 64) */}
-                <SvgEllipsisStrip
-                  x={cx - stripW / 2}
-                  y={valY}
-                  w={stripW}
-                  h={16}
-                  values={head.v[j]}
-                  totalDim={64}
-                  highlightSlot={masked ? null : hoverSlot}
-                  onHoverSlot={masked ? undefined : setHoverSlot}
-                  borderColor={masked ? 'var(--av-border)' : 'var(--av-accent-secondary)'}
-                  opacityScale={masked ? 0.2 : Math.max(0.35, 0.25 + w * 1.4)}
-                />
-
-                {/* Value -> Sum convergence curve */}
-                {!masked && (
-                  <path
-                    d={`M ${cx} ${valY + 16} C ${cx} 236, ${gridCenterX} 232, ${gridCenterX} ${sumY - 15}`}
-                    fill="none"
-                    stroke="var(--av-accent-secondary)"
-                    strokeWidth={Math.max(1, w * 5.2)}
-                    strokeOpacity={Math.max(0.28, w * 1.2)}
-                  />
-                )}
               </g>
             );
           })}
-
-          {/* Weighted Sum Merge Node */}
-          <circle
-            cx={gridCenterX}
-            cy={sumY}
-            r={14}
-            fill="var(--av-bg)"
+          {/* Q_h outer border & active row outline */}
+          <rect x={qX} y={matY} width={qW} height={matH} fill="none" stroke="var(--av-border-strong)" strokeWidth={1} />
+          <rect
+            x={qX}
+            y={matY + inspected.r * rowH}
+            width={qW}
+            height={rowH}
+            fill="none"
             stroke="var(--av-accent-primary)"
-            strokeWidth={1.5}
+            strokeWidth={1.6}
+            pointerEvents="none"
           />
+
+          {/* × operator */}
+          <text x={221} y={midY + 5} textAnchor="middle" className="av-svg-label-strong" style={{ fontSize: 15 }}>
+            ×
+          </text>
+
+          {/* K_hᵀ (64 × T) */}
           <text
-            x={gridCenterX}
-            y={sumY + 4.5}
+            x={ktX + ktW / 2}
+            y={18}
             textAnchor="middle"
             className="av-svg-label-strong"
-            style={{ fontSize: 13, fill: 'var(--av-accent-primary)' }}
+            style={{ fontSize: 10.5, fill: 'var(--av-accent-tertiary)' }}
           >
-            Σ
+            Kᵀ (64 × {T})
           </text>
-          <text x={gridCenterX + 22} y={sumY + 3.5} className="av-svg-label" style={{ fontSize: 9.5 }}>
-            weighted blend of V (64 dims)
+          {tokens.map((tok, c) => {
+            const cx = ktX + c * ktColW;
+            const isColHi = inspected.c === c;
+            return (
+              <text
+                key={c}
+                x={cx + ktColW / 2}
+                y={35}
+                textAnchor="middle"
+                className={isColHi ? 'av-svg-label-strong' : 'av-svg-label'}
+                style={{
+                  fontSize: 9,
+                  fill: isColHi ? 'var(--av-accent-tertiary)' : 'var(--av-ink-muted)',
+                }}
+              >
+                {shortTok(tok)}
+              </text>
+            );
+          })}
+          {/* Dim ticks on left of Kᵀ */}
+          {headSlots.map((slot, sIdx) => (
+            <text
+              key={sIdx}
+              x={ktX - 5}
+              y={ktRowY[sIdx] + 14}
+              textAnchor="end"
+              className="av-svg-label"
+              style={{ fontSize: 8.5 }}
+            >
+              {slot.label}
+            </text>
+          ))}
+          <text x={ktX - 5} y={matY + ktRowH * 3 + 14} textAnchor="end" className="av-svg-label" style={{ fontSize: 9 }}>
+            ⋮
           </text>
 
-          {/* Downward tick pointing to Output below */}
+          {tokens.map((_, c) => {
+            const cx = ktX + c * ktColW;
+            const isColHi = inspected.c === c;
+            return (
+              <g key={c}>
+                {headSlots.map((slot, sIdx) => {
+                  const val = head.k[c][slot.vecIdx];
+                  const f = activationFill(val);
+                  return (
+                    <g key={sIdx}>
+                      <rect
+                        x={cx}
+                        y={ktRowY[sIdx]}
+                        width={ktColW}
+                        height={ktRowH}
+                        fill={f.color}
+                        fillOpacity={isColHi ? f.opacity : f.opacity * 0.45}
+                        stroke="var(--av-border)"
+                        strokeWidth={0.6}
+                      />
+                      <text
+                        x={cx + ktColW / 2}
+                        y={ktRowY[sIdx] + 14}
+                        textAnchor="middle"
+                        className="av-svg-label"
+                        style={{
+                          fontSize: 8,
+                          fill: isColHi ? 'var(--av-ink)' : 'var(--av-ink-muted)',
+                        }}
+                      >
+                        {val.toFixed(1)}
+                      </text>
+                    </g>
+                  );
+                })}
+                <rect
+                  x={cx}
+                  y={matY + ktRowH * 3}
+                  width={ktColW}
+                  height={ktRowH}
+                  fill="var(--av-surface)"
+                  stroke="var(--av-border)"
+                  strokeWidth={0.6}
+                />
+                <text
+                  x={cx + ktColW / 2}
+                  y={matY + ktRowH * 3 + 14}
+                  textAnchor="middle"
+                  className="av-svg-label"
+                  style={{ fontSize: 9 }}
+                >
+                  ⋮
+                </text>
+              </g>
+            );
+          })}
+          <rect x={ktX} y={matY} width={ktW} height={matH} fill="none" stroke="var(--av-border-strong)" strokeWidth={1} />
+          <rect
+            x={ktX + inspected.c * ktColW}
+            y={matY}
+            width={ktColW}
+            height={matH}
+            fill="none"
+            stroke="var(--av-accent-tertiary)"
+            strokeWidth={1.6}
+            pointerEvents="none"
+          />
+
+          {/* ÷ √64 = operator */}
+          <text x={456} y={midY - 3} textAnchor="middle" className="av-svg-label-strong" style={{ fontSize: 10 }}>
+            ÷ √64
+          </text>
+          <text x={456} y={midY + 13} textAnchor="middle" className="av-svg-label-strong" style={{ fontSize: 14 }}>
+            =
+          </text>
+
+          {/* S_h = (Q Kᵀ) / √64 (T × T) */}
+          <text
+            x={s1X + s1W / 2}
+            y={18}
+            textAnchor="middle"
+            className="av-svg-label-strong"
+            style={{ fontSize: 10.5, fill: 'var(--av-ink)' }}
+          >
+            Scores S = QKᵀ / √64 ({T} × {T})
+          </text>
+          {tokens.map((tok, c) => (
+            <text
+              key={c}
+              x={s1X + c * s1ColW + s1ColW / 2}
+              y={35}
+              textAnchor="middle"
+              className="av-svg-label"
+              style={{ fontSize: 9 }}
+            >
+              {shortTok(tok)}
+            </text>
+          ))}
+          {tokens.map((_, r) =>
+            tokens.map((__, c) => {
+              const cx = s1X + c * s1ColW;
+              const ry = matY + r * rowH;
+              const sc = head.scores[r][c];
+              const f = activationFill(sc * 0.5);
+              const isHi = inspected.r === r && inspected.c === c;
+              return (
+                <g
+                  key={`${r}-${c}`}
+                  style={{ cursor: 'pointer' }}
+                  onMouseEnter={() => setHoverCell({ r, c })}
+                  onClick={() => onSelectToken(r)}
+                >
+                  <rect
+                    x={cx}
+                    y={ry}
+                    width={s1ColW}
+                    height={rowH}
+                    fill={f.color}
+                    fillOpacity={f.opacity}
+                    stroke={isHi ? 'var(--av-ink)' : 'var(--av-border)'}
+                    strokeWidth={isHi ? 1.6 : 0.6}
+                  />
+                  <text
+                    x={cx + s1ColW / 2}
+                    y={ry + 14.5}
+                    textAnchor="middle"
+                    className={isHi ? 'av-svg-label-strong' : 'av-svg-label'}
+                    style={{ fontSize: 9.5, fill: 'var(--av-ink)' }}
+                  >
+                    {sc >= 0 ? `+${sc.toFixed(2)}` : sc.toFixed(2)}
+                  </text>
+                </g>
+              );
+            })
+          )}
+          <rect x={s1X} y={matY} width={s1W} height={matH} fill="none" stroke="var(--av-border-strong)" strokeWidth={1} pointerEvents="none" />
+        </svg>
+
+        <div className="drawer-calc drawer-calc--fixed">
+          <MathTex
+            tex={`S[${inspected.r},${inspected.c}] = \\frac{q_{\\text{"${shortTok(tokens[inspected.r])}"}} \\cdot k_{\\text{"${shortTok(tokens[inspected.c])}"}}}{\\sqrt{64}} = ${head.scores[inspected.r][inspected.c].toFixed(2)}`}
+          />
+        </div>
+      </div>
+
+      {/* ==================== STEP 2: A_h = softmax(S_h + M_causal) ==================== */}
+      <div className="stage-visual-block">
+        <div className="drawer-section-head">
+          <span className="av-readout-label">
+            2. Add causal mask (−∞ on future tokens) &amp; apply row-wise softmax
+          </span>
+        </div>
+
+        <svg
+          viewBox={`0 0 ${svgW} 170`}
+          className="av-plot-svg stage-svg-frame"
+          onMouseLeave={() => setHoverCell(null)}
+        >
+          <defs>
+            <marker id="mha-step-arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--av-ink-muted)" />
+            </marker>
+          </defs>
+
+          {/* Left: Raw Scores S */}
+          <text
+            x={s2X + s2W / 2}
+            y={18}
+            textAnchor="middle"
+            className="av-svg-label-strong"
+            style={{ fontSize: 10.5 }}
+          >
+            Scores S ({T} × {T})
+          </text>
+          {tokens.map((tok, c) => (
+            <text key={c} x={s2X + c * s2ColW + s2ColW / 2} y={35} textAnchor="middle" className="av-svg-label" style={{ fontSize: 8.5 }}>
+              {shortTok(tok)}
+            </text>
+          ))}
+          {tokens.map((tok, r) => (
+            <g key={r}>
+              <text
+                x={s2X - 6}
+                y={matY + r * rowH + 14.5}
+                textAnchor="end"
+                className={r === tokenIdx ? 'av-svg-label-strong' : 'av-svg-label'}
+                style={{
+                  fontSize: 9.5,
+                  cursor: 'pointer',
+                  fill: r === tokenIdx ? 'var(--av-accent-primary)' : 'var(--av-ink-muted)',
+                }}
+                onClick={() => onSelectToken(r)}
+              >
+                {shortTok(tok)}
+              </text>
+              {tokens.map((_, c) => {
+                const sc = head.scores[r][c];
+                const f = activationFill(sc * 0.45);
+                const isHi = inspected.r === r && inspected.c === c;
+                return (
+                  <g
+                    key={c}
+                    style={{ cursor: 'pointer' }}
+                    onMouseEnter={() => setHoverCell({ r, c })}
+                    onClick={() => onSelectToken(r)}
+                  >
+                    <rect
+                      x={s2X + c * s2ColW}
+                      y={matY + r * rowH}
+                      width={s2ColW}
+                      height={rowH}
+                      fill={f.color}
+                      fillOpacity={f.opacity}
+                      stroke={isHi ? 'var(--av-ink)' : 'var(--av-border)'}
+                      strokeWidth={isHi ? 1.5 : 0.6}
+                    />
+                    <text
+                      x={s2X + c * s2ColW + s2ColW / 2}
+                      y={matY + r * rowH + 14.5}
+                      textAnchor="middle"
+                      className="av-svg-label"
+                      style={{ fontSize: 8.5, fill: 'var(--av-ink)' }}
+                    >
+                      {sc >= 0 ? `+${sc.toFixed(2)}` : sc.toFixed(2)}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          ))}
+          <rect x={s2X} y={matY} width={s2W} height={matH} fill="none" stroke="var(--av-border-strong)" strokeWidth={1} pointerEvents="none" />
+
+          {/* + operator */}
+          <text x={280} y={midY + 5} textAnchor="middle" className="av-svg-label-strong" style={{ fontSize: 15 }}>
+            +
+          </text>
+
+          {/* Middle: Causal Mask M_causal */}
+          <text
+            x={mX + mW / 2}
+            y={18}
+            textAnchor="middle"
+            className="av-svg-label-strong"
+            style={{ fontSize: 10.5, fill: 'var(--av-accent-secondary)' }}
+          >
+            Causal Mask M ({T} × {T})
+          </text>
+          {tokens.map((tok, c) => (
+            <text key={c} x={mX + c * mColW + mColW / 2} y={35} textAnchor="middle" className="av-svg-label" style={{ fontSize: 8.5 }}>
+              {shortTok(tok)}
+            </text>
+          ))}
+          {tokens.map((_, r) =>
+            tokens.map((__, c) => {
+              const masked = c > r;
+              const isHi = inspected.r === r && inspected.c === c;
+              return (
+                <g
+                  key={`${r}-${c}`}
+                  style={{ cursor: 'pointer' }}
+                  onMouseEnter={() => setHoverCell({ r, c })}
+                  onClick={() => onSelectToken(r)}
+                >
+                  <rect
+                    x={mX + c * mColW}
+                    y={matY + r * rowH}
+                    width={mColW}
+                    height={rowH}
+                    fill={masked ? 'var(--av-accent-secondary-soft)' : 'var(--av-bg)'}
+                    stroke={isHi ? 'var(--av-ink)' : 'var(--av-border)'}
+                    strokeWidth={isHi ? 1.5 : 0.6}
+                  />
+                  <text
+                    x={mX + c * mColW + mColW / 2}
+                    y={matY + r * rowH + 14.5}
+                    textAnchor="middle"
+                    className={masked ? 'av-svg-label-strong' : 'av-svg-label'}
+                    style={{
+                      fontSize: 9.5,
+                      fill: masked ? 'var(--av-accent-secondary)' : 'var(--av-ink-subtle)',
+                    }}
+                  >
+                    {masked ? '−∞' : '0'}
+                  </text>
+                </g>
+              );
+            })
+          )}
+          <rect x={mX} y={matY} width={mW} height={matH} fill="none" stroke="var(--av-border-strong)" strokeWidth={1} pointerEvents="none" />
+
+          {/* -> softmax -> arrow */}
+          <text x={490} y={midY - 8} textAnchor="middle" className="av-svg-label-strong" style={{ fontSize: 9.5 }}>
+            softmax
+          </text>
           <line
-            x1={gridCenterX}
-            y1={sumY + 14}
-            x2={gridCenterX}
-            y2={svgH - 4}
+            x1={462}
+            y1={midY + 2}
+            x2={518}
+            y2={midY + 2}
+            stroke="var(--av-ink-muted)"
+            strokeWidth={1.3}
+            markerEnd="url(#mha-step-arr)"
+          />
+          <text x={490} y={midY + 15} textAnchor="middle" className="av-svg-label" style={{ fontSize: 8.5 }}>
+            each row
+          </text>
+
+          {/* Right: Attention Weights A */}
+          <text
+            x={a2X + a2W / 2}
+            y={18}
+            textAnchor="middle"
+            className="av-svg-label-strong"
+            style={{ fontSize: 10.5, fill: 'var(--av-accent-primary)' }}
+          >
+            Attention Weights A ({T} × {T})
+          </text>
+          {tokens.map((tok, c) => (
+            <text key={c} x={a2X + c * a2ColW + a2ColW / 2} y={35} textAnchor="middle" className="av-svg-label" style={{ fontSize: 8.5 }}>
+              {shortTok(tok)}
+            </text>
+          ))}
+          {tokens.map((_, r) =>
+            tokens.map((__, c) => {
+              const masked = c > r;
+              const w = head.weights[r][c];
+              const isHi = inspected.r === r && inspected.c === c;
+              return (
+                <g
+                  key={`${r}-${c}`}
+                  style={{ cursor: 'pointer' }}
+                  onMouseEnter={() => setHoverCell({ r, c })}
+                  onClick={() => onSelectToken(r)}
+                >
+                  <rect
+                    x={a2X + c * a2ColW}
+                    y={matY + r * rowH}
+                    width={a2ColW}
+                    height={rowH}
+                    fill={masked ? 'var(--av-surface)' : `rgba(15, 114, 138, ${(0.08 + w * 0.78).toFixed(2)})`}
+                    stroke={isHi ? 'var(--av-ink)' : 'var(--av-border)'}
+                    strokeWidth={isHi ? 1.6 : 0.6}
+                  />
+                  <text
+                    x={a2X + c * a2ColW + a2ColW / 2}
+                    y={matY + r * rowH + 14.5}
+                    textAnchor="middle"
+                    className={isHi ? 'av-svg-label-strong' : 'av-svg-label'}
+                    style={{
+                      fontSize: 9.5,
+                      fill: masked ? 'var(--av-ink-subtle)' : w > 0.55 ? '#FFFFFF' : 'var(--av-ink)',
+                    }}
+                  >
+                    {masked ? '0%' : `${(w * 100).toFixed(0)}%`}
+                  </text>
+                </g>
+              );
+            })
+          )}
+          <rect x={a2X} y={matY} width={a2W} height={matH} fill="none" stroke="var(--av-border-strong)" strokeWidth={1} pointerEvents="none" />
+          {/* Active token row highlight on A */}
+          <rect
+            x={a2X}
+            y={matY + tokenIdx * rowH}
+            width={a2W}
+            height={rowH}
+            fill="none"
             stroke="var(--av-accent-primary)"
             strokeWidth={1.5}
+            pointerEvents="none"
           />
         </svg>
 
-        {/* Live hover detail for Q·K match or per-dim weighted blend */}
         <div className="drawer-calc drawer-calc--fixed">
-          {hoverSrc !== null ? (
-            hoverSrc > tokenIdx ? (
-              <span className="av-mono" style={{ fontSize: 11.5, color: 'var(--av-ink-muted)' }}>
-                "{tokens[hoverSrc].replace(/ /g, '␣')}" is a future token → masked (−∞) so GPT-2 cannot peek ahead
-              </span>
-            ) : (
-              <MathTex
-                tex={`q_{${tokenIdx}} \\cdot k_{${hoverSrc}} / \\sqrt{64} = ${scoresRow[hoverSrc].toFixed(2)} \\;\\Rightarrow\\; \\text{weight } ${(weightsRow[hoverSrc] * 100).toFixed(1)}\\%`}
-              />
-            )
+          {inspectedMasked ? (
+            <MathTex
+              tex={`S[${inspected.r},${inspected.c}] + (-\\infty) = -\\infty \\;\\Rightarrow\\; A[${inspected.r},${inspected.c}] = \\mathrm{softmax}(-\\infty) = 0\\%`}
+            />
           ) : (
-            <span className="av-mono" style={{ fontSize: 11.5, color: 'var(--av-ink-muted)' }}>
-              dim {activeSlotInfo.label} ={' '}
-              {tokens
-                .slice(0, tokenIdx + 1)
-                .map((_, j) => `${(weightsRow[j] * 100).toFixed(0)}%·(${head.v[j][activeSlotInfo.vecIdx].toFixed(2)})`)
-                .join(' + ')}{' '}
-              = {contextVec[activeSlotInfo.vecIdx].toFixed(2)}
-            </span>
+            <MathTex
+              tex={`S[${inspected.r},${inspected.c}] + 0 = ${head.scores[inspected.r][inspected.c].toFixed(2)} \\;\\xrightarrow{\\text{row softmax}}\\; A[${inspected.r},${inspected.c}] = ${(head.weights[inspected.r][inspected.c] * 100).toFixed(1)}\\%`}
+            />
           )}
         </div>
       </div>
 
-      {/* BOTTOM 1: Output vector handed to W_O — [1, 2, 3, …, 64] */}
+      {/* ==================== STEP 3: head_h = A_h × V_h ==================== */}
+      <div className="stage-visual-block">
+        <div className="drawer-section-head">
+          <span className="av-readout-label">
+            3. Multiply attention weights by Values V — weighted sum for "{shortTok(tokens[tokenIdx])}"
+          </span>
+        </div>
+
+        <svg
+          viewBox={`0 0 ${svgW} 170`}
+          className="av-plot-svg stage-svg-frame"
+          onMouseLeave={() => setHoverSlot(null)}
+        >
+          {/* Left: Attention Weights A (T × T) */}
+          <text
+            x={a3X + a3W / 2}
+            y={18}
+            textAnchor="middle"
+            className="av-svg-label-strong"
+            style={{ fontSize: 10.5, fill: 'var(--av-accent-primary)' }}
+          >
+            A ({T} × {T})
+          </text>
+          {tokens.map((tok, c) => (
+            <text key={c} x={a3X + c * a3ColW + a3ColW / 2} y={35} textAnchor="middle" className="av-svg-label" style={{ fontSize: 8.5 }}>
+              {shortTok(tok)}
+            </text>
+          ))}
+          {tokens.map((tok, r) => {
+            const isActiveRow = r === tokenIdx;
+            return (
+              <g key={r} style={{ cursor: 'pointer' }} onClick={() => onSelectToken(r)}>
+                <text
+                  x={a3X - 5}
+                  y={matY + r * rowH + 14.5}
+                  textAnchor="end"
+                  className={isActiveRow ? 'av-svg-label-strong' : 'av-svg-label'}
+                  style={{
+                    fontSize: 9.5,
+                    fill: isActiveRow ? 'var(--av-accent-primary)' : 'var(--av-ink-muted)',
+                  }}
+                >
+                  {shortTok(tok)}
+                </text>
+                {tokens.map((_, c) => {
+                  const masked = c > r;
+                  const w = head.weights[r][c];
+                  return (
+                    <g key={c} opacity={isActiveRow ? 1 : 0.35}>
+                      <rect
+                        x={a3X + c * a3ColW}
+                        y={matY + r * rowH}
+                        width={a3ColW}
+                        height={rowH}
+                        fill={masked ? 'var(--av-surface)' : `rgba(15, 114, 138, ${(0.08 + w * 0.78).toFixed(2)})`}
+                        stroke="var(--av-border)"
+                        strokeWidth={0.6}
+                      />
+                      <text
+                        x={a3X + c * a3ColW + a3ColW / 2}
+                        y={matY + r * rowH + 14.5}
+                        textAnchor="middle"
+                        className="av-svg-label"
+                        style={{
+                          fontSize: 8.5,
+                          fill: masked ? 'var(--av-ink-subtle)' : w > 0.55 ? '#FFFFFF' : 'var(--av-ink)',
+                        }}
+                      >
+                        {masked ? '0%' : `${(w * 100).toFixed(0)}%`}
+                      </text>
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })}
+          <rect x={a3X} y={matY} width={a3W} height={matH} fill="none" stroke="var(--av-border-strong)" strokeWidth={1} pointerEvents="none" />
+          <rect
+            x={a3X}
+            y={matY + tokenIdx * rowH}
+            width={a3W}
+            height={rowH}
+            fill="none"
+            stroke="var(--av-accent-primary)"
+            strokeWidth={1.6}
+            pointerEvents="none"
+          />
+
+          {/* × operator */}
+          <text x={244} y={midY + 5} textAnchor="middle" className="av-svg-label-strong" style={{ fontSize: 15 }}>
+            ×
+          </text>
+
+          {/* Middle: Values V (T × 64) */}
+          <text
+            x={vX + vW / 2}
+            y={18}
+            textAnchor="middle"
+            className="av-svg-label-strong"
+            style={{ fontSize: 10.5, fill: 'var(--av-accent-secondary)' }}
+          >
+            V ({T} × 64)
+          </text>
+          {headSlots.map((slot, sIdx) => (
+            <text
+              key={sIdx}
+              x={vColX[sIdx] + vCellW / 2}
+              y={35}
+              textAnchor="middle"
+              className={activeSlot === sIdx ? 'av-svg-label-strong' : 'av-svg-label'}
+              style={{
+                fontSize: 8.5,
+                fill: activeSlot === sIdx ? 'var(--av-accent-secondary)' : 'var(--av-ink-subtle)',
+              }}
+            >
+              {slot.label}
+            </text>
+          ))}
+          <text x={vX + vCellW * 3 + vEllW / 2} y={35} textAnchor="middle" className="av-svg-label" style={{ fontSize: 9 }}>
+            …
+          </text>
+
+          {tokens.map((tok, j) => {
+            const ry = matY + j * rowH;
+            const masked = j > tokenIdx;
+            return (
+              <g key={j} opacity={masked ? 0.3 : 1}>
+                <text
+                  x={vX - 5}
+                  y={ry + 14.5}
+                  textAnchor="end"
+                  className="av-svg-label"
+                  style={{ fontSize: 9, fill: masked ? 'var(--av-ink-subtle)' : 'var(--av-ink-muted)' }}
+                >
+                  {shortTok(tok)}
+                </text>
+                {headSlots.map((slot, sIdx) => {
+                  const val = head.v[j][slot.vecIdx];
+                  const f = activationFill(val);
+                  const isColHi = activeSlot === sIdx && !masked;
+                  return (
+                    <g
+                      key={sIdx}
+                      style={{ cursor: 'pointer' }}
+                      onMouseEnter={() => setHoverSlot(sIdx)}
+                    >
+                      <rect
+                        x={vColX[sIdx]}
+                        y={ry}
+                        width={vCellW}
+                        height={rowH}
+                        fill={f.color}
+                        fillOpacity={isColHi ? f.opacity : f.opacity * 0.45}
+                        stroke="var(--av-border)"
+                        strokeWidth={0.6}
+                      />
+                      <text
+                        x={vColX[sIdx] + vCellW / 2}
+                        y={ry + 14.5}
+                        textAnchor="middle"
+                        className="av-svg-label"
+                        style={{
+                          fontSize: 8.5,
+                          fill: isColHi ? 'var(--av-ink)' : 'var(--av-ink-muted)',
+                        }}
+                      >
+                        {val.toFixed(2)}
+                      </text>
+                    </g>
+                  );
+                })}
+                <rect
+                  x={vX + vCellW * 3}
+                  y={ry}
+                  width={vEllW}
+                  height={rowH}
+                  fill="var(--av-surface)"
+                  stroke="var(--av-border)"
+                  strokeWidth={0.6}
+                />
+                <text
+                  x={vX + vCellW * 3 + vEllW / 2}
+                  y={ry + 14.5}
+                  textAnchor="middle"
+                  className="av-svg-label"
+                  style={{ fontSize: 9 }}
+                >
+                  …
+                </text>
+              </g>
+            );
+          })}
+          <rect x={vX} y={matY} width={vW} height={matH} fill="none" stroke="var(--av-border-strong)" strokeWidth={1} pointerEvents="none" />
+          {/* Highlight active column in V */}
+          <rect
+            x={vColX[activeSlot]}
+            y={matY}
+            width={vCellW}
+            height={(tokenIdx + 1) * rowH}
+            fill="none"
+            stroke="var(--av-accent-secondary)"
+            strokeWidth={1.6}
+            pointerEvents="none"
+          />
+
+          {/* = operator */}
+          <text x={490} y={midY + 5} textAnchor="middle" className="av-svg-label-strong" style={{ fontSize: 15 }}>
+            =
+          </text>
+
+          {/* Right: Head Output (T × 64) */}
+          <text
+            x={outX + outW / 2}
+            y={18}
+            textAnchor="middle"
+            className="av-svg-label-strong"
+            style={{ fontSize: 10.5, fill: 'var(--av-accent-primary)' }}
+          >
+            Head {headIdx + 1} Output ({T} × 64)
+          </text>
+          {headSlots.map((slot, sIdx) => (
+            <text
+              key={sIdx}
+              x={outColX[sIdx] + outCellW / 2}
+              y={35}
+              textAnchor="middle"
+              className={activeSlot === sIdx ? 'av-svg-label-strong' : 'av-svg-label'}
+              style={{
+                fontSize: 8.5,
+                fill: activeSlot === sIdx ? 'var(--av-accent-primary)' : 'var(--av-ink-subtle)',
+              }}
+            >
+              {slot.label}
+            </text>
+          ))}
+          <text x={outX + outCellW * 3 + outEllW / 2} y={35} textAnchor="middle" className="av-svg-label" style={{ fontSize: 9 }}>
+            …
+          </text>
+
+          {tokens.map((tok, r) => {
+            const ry = matY + r * rowH;
+            const isActiveRow = r === tokenIdx;
+            return (
+              <g key={r} style={{ cursor: 'pointer' }} onClick={() => onSelectToken(r)}>
+                <text
+                  x={outX - 5}
+                  y={ry + 14.5}
+                  textAnchor="end"
+                  className={isActiveRow ? 'av-svg-label-strong' : 'av-svg-label'}
+                  style={{
+                    fontSize: 9,
+                    fill: isActiveRow ? 'var(--av-accent-primary)' : 'var(--av-ink-muted)',
+                  }}
+                >
+                  {shortTok(tok)}
+                </text>
+                {headSlots.map((slot, sIdx) => {
+                  const val = head.context[r][slot.vecIdx];
+                  const f = activationFill(val);
+                  const isCellHi = isActiveRow && activeSlot === sIdx;
+                  return (
+                    <g
+                      key={sIdx}
+                      opacity={isActiveRow ? 1 : 0.35}
+                      onMouseEnter={() => setHoverSlot(sIdx)}
+                    >
+                      <rect
+                        x={outColX[sIdx]}
+                        y={ry}
+                        width={outCellW}
+                        height={rowH}
+                        fill={f.color}
+                        fillOpacity={f.opacity}
+                        stroke={isCellHi ? 'var(--av-ink)' : 'var(--av-border)'}
+                        strokeWidth={isCellHi ? 1.6 : 0.6}
+                      />
+                      <text
+                        x={outColX[sIdx] + outCellW / 2}
+                        y={ry + 14.5}
+                        textAnchor="middle"
+                        className={isCellHi ? 'av-svg-label-strong' : 'av-svg-label'}
+                        style={{ fontSize: 8.5, fill: 'var(--av-ink)' }}
+                      >
+                        {val.toFixed(2)}
+                      </text>
+                    </g>
+                  );
+                })}
+                <rect
+                  x={outX + outCellW * 3}
+                  y={ry}
+                  width={outEllW}
+                  height={rowH}
+                  fill="var(--av-surface)"
+                  opacity={isActiveRow ? 1 : 0.35}
+                  stroke="var(--av-border)"
+                  strokeWidth={0.6}
+                />
+                <text
+                  x={outX + outCellW * 3 + outEllW / 2}
+                  y={ry + 14.5}
+                  textAnchor="middle"
+                  className="av-svg-label"
+                  opacity={isActiveRow ? 1 : 0.35}
+                  style={{ fontSize: 9 }}
+                >
+                  …
+                </text>
+              </g>
+            );
+          })}
+          <rect x={outX} y={matY} width={outW} height={matH} fill="none" stroke="var(--av-border-strong)" strokeWidth={1} pointerEvents="none" />
+          <rect
+            x={outX}
+            y={matY + tokenIdx * rowH}
+            width={outW}
+            height={rowH}
+            fill="none"
+            stroke="var(--av-accent-primary)"
+            strokeWidth={1.6}
+            pointerEvents="none"
+          />
+        </svg>
+
+        <div className="drawer-calc drawer-calc--fixed">
+          <span className="av-mono" style={{ fontSize: 12, color: 'var(--av-ink-muted)' }}>
+            <strong style={{ color: 'var(--av-accent-primary)' }}>
+              Head {headIdx + 1}[{tokenIdx}, dim {activeSlotInfo.label}]
+            </strong>{' '}
+            ={' '}
+            {tokens
+              .slice(0, tokenIdx + 1)
+              .map((_, j) => `${(weightsRow[j] * 100).toFixed(0)}%·(${head.v[j][activeSlotInfo.vecIdx].toFixed(2)})`)
+              .join(' + ')}{' '}
+            = <strong style={{ color: 'var(--av-ink)' }}>{contextVec[activeSlotInfo.vecIdx].toFixed(2)}</strong>
+          </span>
+        </div>
+      </div>
+
+      {/* BOTTOM: Active token's 64-dim vector handed to W_O — [1, 2, 3, …, 64] */}
       <div className="stage-io-block">
         <div className="drawer-section-head">
-          <span className="av-readout-label">Output · Head {headIdx + 1} context → to W_O</span>
-          <span className="av-mono stage-dim-tag">64 dims (1 of 12 heads)</span>
+          <span className="av-readout-label">Output · Head {headIdx + 1} for "{shortTok(tokens[tokenIdx])}" → to W_O</span>
         </div>
         <EllipsisVectorRow
           label={`Head ${headIdx + 1}`}
@@ -828,97 +1540,6 @@ export const MhaVisualizer: React.FC<{
           onHoverSlot={setHoverSlot}
           accentLabel
         />
-      </div>
-
-      {/* BOTTOM 2: Compact full T×T causal matrix for exploring all queries */}
-      <div className="stage-io-block" style={{ paddingTop: 6, borderTop: '1px solid var(--av-border)' }}>
-        <div className="drawer-section-head">
-          <span className="av-readout-label">All queries · causal attention map</span>
-          <span className="av-mono stage-dim-tag">click any row to switch token</span>
-        </div>
-        <div
-          onMouseLeave={() => setHoverCell(null)}
-          style={{
-            display: 'grid',
-            gridTemplateColumns: `64px repeat(${tokens.length}, 1fr)`,
-            gap: 3,
-            alignItems: 'center',
-          }}
-        >
-          <div />
-          {tokens.map((t, c) => (
-            <div key={c} className="av-mono" style={{ fontSize: 10, textAlign: 'center', color: 'var(--av-ink-subtle)' }}>
-              {t.replace(/ /g, '␣')}
-            </div>
-          ))}
-          {tokens.map((rTok, r) => (
-            <React.Fragment key={r}>
-              <button
-                type="button"
-                onClick={() => onSelectToken(r)}
-                className="av-mono"
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  textAlign: 'left',
-                  fontSize: 10.5,
-                  padding: 0,
-                  cursor: 'pointer',
-                  color: r === tokenIdx ? 'var(--av-accent-primary)' : 'var(--av-ink-muted)',
-                  fontWeight: r === tokenIdx ? 600 : 400,
-                }}
-              >
-                {rTok.replace(/ /g, '␣')}
-              </button>
-              {head.weights[r].map((w, c) => {
-                const masked = c > r;
-                const isInspected = inspected.r === r && inspected.c === c;
-                return (
-                  <div
-                    key={`${r}-${c}`}
-                    onMouseEnter={() => setHoverCell({ r, c })}
-                    onClick={() => onSelectToken(r)}
-                    className="av-mono"
-                    style={{
-                      height: 28,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: 10,
-                      cursor: 'pointer',
-                      border: isInspected
-                        ? '1.5px solid var(--av-ink)'
-                        : r === tokenIdx && !masked
-                          ? '1px solid var(--av-accent-primary)'
-                          : '1px solid var(--av-border)',
-                      background: masked
-                        ? 'var(--av-surface)'
-                        : `rgba(15, 114, 138, ${(0.08 + w * 0.78).toFixed(2)})`,
-                      color: masked
-                        ? 'var(--av-ink-subtle)'
-                        : w > 0.55
-                          ? '#FFFFFF'
-                          : 'var(--av-ink)',
-                    }}
-                  >
-                    {masked ? '−∞' : `${(w * 100).toFixed(0)}%`}
-                  </div>
-                );
-              })}
-            </React.Fragment>
-          ))}
-        </div>
-        <div className="drawer-calc drawer-calc--fixed">
-          {inspectedMasked ? (
-            <MathTex
-              tex={`M_{${inspected.r},${inspected.c}} = -\\infty \\;\\Rightarrow\\; \\alpha_{${inspected.r},${inspected.c}} = 0\\%`}
-            />
-          ) : (
-            <MathTex
-              tex={`\\frac{q_{${inspected.r}} \\cdot k_{${inspected.c}}}{\\sqrt{64}} = ${head.scores[inspected.r][inspected.c].toFixed(2)} \\;\\Rightarrow\\; \\alpha_{${inspected.r},${inspected.c}} = ${(head.weights[inspected.r][inspected.c] * 100).toFixed(1)}\\%`}
-            />
-          )}
-        </div>
       </div>
     </div>
   );
@@ -971,7 +1592,6 @@ export const AttnProjVisualizer: React.FC<{
       <div className="stage-visual-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">Input · 12 head outputs from MHA</span>
-          <span className="av-mono stage-dim-tag">12 × 64 dims → 768 dims</span>
         </div>
 
         <svg viewBox={`0 0 ${svgW} ${svgH}`} className="av-plot-svg stage-svg-frame">
@@ -1139,7 +1759,6 @@ export const AttnProjVisualizer: React.FC<{
       <div className="stage-io-block">
         <div className="drawer-section-head">
           <span className="av-readout-label">Output · to Residual Add (+)</span>
-          <span className="av-mono stage-dim-tag">768 dims</span>
         </div>
         <EllipsisVectorRow
           label="Δ_attn"
