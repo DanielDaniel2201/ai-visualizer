@@ -13,6 +13,8 @@ import {
 import { ForwardTrace, GPT2_SPECS, StageId, layerNormRow } from './engine';
 
 interface DetailDrawerProps {
+  viewSwitch: React.ReactNode;
+  hidden: boolean;
   trace: ForwardTrace;
   headIdx: number;
   tokenIdx: number;
@@ -497,6 +499,8 @@ const BpeVisualizer: React.FC<{
 };
 
 export const DetailDrawer: React.FC<DetailDrawerProps> = ({
+  viewSwitch,
+  hidden,
   trace,
   headIdx,
   tokenIdx,
@@ -515,7 +519,8 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
   const activeTok = tokens[tokenIdx];
 
   return (
-    <aside className="detail-drawer">
+    <aside className="detail-drawer" hidden={hidden}>
+      <div className="drawer-navigation">{viewSwitch}</div>
       {/* Compact Header with inline Token Selector */}
       <div className="drawer-header">
         <div className="drawer-header-inner">

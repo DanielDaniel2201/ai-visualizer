@@ -85,7 +85,7 @@ interface MacroArchitectureProps {
   onZoomBlock: (block: BlockId) => void;
 }
 
-const MacroBlockNode: React.FC<{
+export const MacroBlockNode: React.FC<{
   x: number;
   y: number;
   w: number;

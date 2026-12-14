@@ -384,10 +384,14 @@ button.canvas-crumb:hover {
 
 /* Full-page module detail below the fixed breadcrumb navigation */
 .detail-drawer {
-  padding-top: 48px;
   height: 100%;
   overflow-y: auto;
   scrollbar-gutter: stable;
+}
+
+.drawer-navigation {
+  height: 48px;
+  position: relative;
 }
 
 .drawer-header {
