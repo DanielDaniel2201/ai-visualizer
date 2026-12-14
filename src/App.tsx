@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { BreadcrumbItem, PageHud } from './components/PageHud';
 import { Button } from './lib';
 import { useRoute, withBase } from './router';
+import { AttnResDemo } from './visualizers/AttnResDemo';
 import { Gpt2Demo } from './visualizers/Gpt2Demo';
 
 const Gpt2Backdrop: React.FC = () => (
@@ -122,6 +123,89 @@ export interface GalleryItem {
   render: (props: { onBreadcrumbsChange: (items: BreadcrumbItem[]) => void }) => React.ReactNode;
 }
 
+const AttnResBackdrop: React.FC = () => (
+  <svg
+    viewBox="0 0 640 360"
+    className="gallery-card-svg"
+    aria-hidden="true"
+    preserveAspectRatio="xMidYMid slice"
+  >
+    {/* Depth attention routing arcs across blocks */}
+    <path
+      d="M 86 218 C 160 64, 420 64, 514 218"
+      fill="none"
+      stroke="rgba(15, 114, 138, 0.72)"
+      strokeWidth="2.8"
+    />
+    <path
+      d="M 224 218 C 282 104, 444 104, 514 218"
+      fill="none"
+      stroke="rgba(15, 114, 138, 0.56)"
+      strokeWidth="2.2"
+    />
+    <path
+      d="M 366 218 C 406 138, 474 138, 514 218"
+      fill="none"
+      stroke="rgba(15, 114, 138, 0.88)"
+      strokeWidth="3.2"
+    />
+    <path
+      d="M 462 218 C 476 172, 498 172, 514 218"
+      fill="none"
+      stroke="rgba(180, 93, 14, 0.78)"
+      strokeWidth="2.2"
+      strokeDasharray="6 4"
+    />
+
+    {/* Horizontal spine */}
+    <line x1="20" y1="246" x2="620" y2="246" stroke="rgba(17, 19, 21, 0.38)" strokeWidth="1.8" />
+
+    {/* b_0 embedding */}
+    <rect
+      x="54"
+      y="218"
+      width="64"
+      height="56"
+      fill="#ffffff"
+      stroke="rgba(17, 19, 21, 0.55)"
+      strokeWidth="1.8"
+    />
+
+    {/* Block 1, Block 2, Block 3 dashed enclosures */}
+    {[148, 290, 432].map((bx, idx) => (
+      <g key={bx}>
+        <rect
+          x={bx}
+          y="206"
+          width="118"
+          height="80"
+          fill={idx === 2 ? 'rgba(15, 114, 138, 0.08)' : 'rgba(15, 114, 138, 0.04)'}
+          stroke={idx === 2 ? 'rgba(15, 114, 138, 0.65)' : 'rgba(17, 19, 21, 0.34)'}
+          strokeWidth="1.5"
+          strokeDasharray="5 3.5"
+        />
+        {[0, 1, 2].map(pair => (
+          <g key={pair} transform={`translate(${bx + 7 + pair * 36} 224)`}>
+            <rect width="32" height="44" fill="#fff" stroke="rgba(17, 19, 21, 0.45)" strokeWidth="1.4" />
+            <rect x="16" width="16" height="44" fill="rgba(15, 114, 138, 0.14)" />
+            <path d="M16 0V44" stroke="rgba(15, 114, 138, 0.6)" />
+          </g>
+        ))}
+      </g>
+    ))}
+
+    {/* AttnRes gate node above active sublayer */}
+    <circle
+      cx="514"
+      cy="218"
+      r="6"
+      fill="rgba(15, 114, 138, 0.9)"
+      stroke="#ffffff"
+      strokeWidth="1.8"
+    />
+  </svg>
+);
+
 const GALLERY_ITEMS: GalleryItem[] = [
   {
     slug: 'gpt2',
@@ -130,6 +214,15 @@ const GALLERY_ITEMS: GalleryItem[] = [
     fullViewport: true,
     render: ({ onBreadcrumbsChange }) => (
       <Gpt2Demo onBreadcrumbsChange={onBreadcrumbsChange} />
+    ),
+  },
+  {
+    slug: 'attnres',
+    title: 'Attention Residuals',
+    backdrop: <AttnResBackdrop />,
+    fullViewport: true,
+    render: ({ onBreadcrumbsChange }) => (
+      <AttnResDemo onBreadcrumbsChange={onBreadcrumbsChange} />
     ),
   },
 ];
