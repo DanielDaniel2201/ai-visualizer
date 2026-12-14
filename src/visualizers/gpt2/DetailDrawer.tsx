@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { MathTex } from '../../lib';
 import { AttnProjVisualizer, EllipsisVectorRow, MhaVisualizer, QkvVisualizer, getDisplaySlots } from './AttentionVisualizers';
@@ -508,13 +508,6 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
   onChangeTemperature,
 }) => {
   const [hoverDim, setHoverDim] = useState<number | null>(null);
-  const bodyRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (bodyRef.current) {
-      bodyRef.current.scrollTop = 0;
-    }
-  }, [activeStage]);
 
   const spec = STAGE_SPEC[activeStage];
   const layer = trace.layers[0];
@@ -551,7 +544,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
       </div>
 
       {/* PRIMARY STAGE: Intuitive Visual Illustrations FIRST */}
-      <div ref={bodyRef} className="drawer-body">
+      <div className="drawer-body">
         {/* Head Selector ONLY inside MHA (where QKV has already split 768 -> 12 × 64 heads) */}
         {activeStage === 'attention' && (
           <div className="drawer-block">
