@@ -3,6 +3,7 @@ import { BreadcrumbItem, PageHud } from './components/PageHud';
 import { Button } from './lib';
 import { useRoute, withBase } from './router';
 import { AttnResDemo } from './visualizers/AttnResDemo';
+import { DeepSeekVitDemo } from './visualizers/DeepSeekVitDemo';
 import { Gpt2Demo } from './visualizers/Gpt2Demo';
 
 const Gpt2Backdrop: React.FC = () => (
@@ -206,6 +207,98 @@ const AttnResBackdrop: React.FC = () => (
   </svg>
 );
 
+const DeepSeekVitBackdrop: React.FC = () => (
+  <svg
+    viewBox="0 0 640 360"
+    className="gallery-card-svg"
+    aria-hidden="true"
+    preserveAspectRatio="xMidYMid slice"
+  >
+    {/* Horizontal spine */}
+    <line x1="20" y1="224" x2="620" y2="224" stroke="rgba(17, 19, 21, 0.42)" strokeWidth="2" />
+
+    {/* Left: Patchified 4x4 schematic image grid */}
+    <g transform="translate(46 176)">
+      <rect width="84" height="84" fill="#ffffff" stroke="rgba(17, 19, 21, 0.5)" strokeWidth="1.6" />
+      {[0, 1, 2, 3].map((r) =>
+        [0, 1, 2, 3].map((c) => (
+          <rect
+            key={`${r}-${c}`}
+            x={4 + c * 19.5}
+            y={4 + r * 19.5}
+            width="16.5"
+            height="16.5"
+            fill={
+              r === 1 && c === 2
+                ? 'rgba(15, 114, 138, 0.42)'
+                : (r + c) % 2 === 0
+                  ? 'rgba(15, 114, 138, 0.08)'
+                  : 'rgba(62, 107, 150, 0.08)'
+            }
+            stroke="rgba(17, 19, 21, 0.22)"
+            strokeWidth="0.9"
+          />
+        ))
+      )}
+    </g>
+
+    {/* ViT Encoder ×32 dashed enclosure with residual branch */}
+    <rect
+      x="164"
+      y="62"
+      width="178"
+      height="206"
+      fill="rgba(15, 114, 138, 0.06)"
+      stroke="rgba(17, 19, 21, 0.34)"
+      strokeWidth="1.5"
+      strokeDasharray="6 4"
+    />
+    <path d="M 184 224 L 184 124 L 200 124" fill="none" stroke="rgba(15, 114, 138, 0.8)" strokeWidth="2" />
+    <path d="M 304 124 L 320 124 L 320 210" fill="none" stroke="rgba(15, 114, 138, 0.8)" strokeWidth="2" />
+    <rect
+      x="200"
+      y="90"
+      width="104"
+      height="68"
+      fill="rgba(15, 114, 138, 0.13)"
+      stroke="rgba(15, 114, 138, 0.72)"
+      strokeWidth="1.8"
+    />
+    <rect
+      x="308"
+      y="212"
+      width="24"
+      height="24"
+      fill="#ffffff"
+      stroke="rgba(17, 19, 21, 0.55)"
+      strokeWidth="1.8"
+    />
+
+    {/* Pixel Unshuffle 3x3 compression trapezoid + Projector */}
+    <polygon
+      points="374,178 468,194 468,254 374,270"
+      fill="rgba(62, 107, 150, 0.12)"
+      stroke="rgba(62, 107, 150, 0.72)"
+      strokeWidth="1.8"
+    />
+
+    {/* Output LLM visual token sequence bars */}
+    <g transform="translate(502 184)">
+      <rect width="88" height="80" fill="#ffffff" stroke="rgba(15, 114, 138, 0.65)" strokeWidth="1.8" />
+      {[0, 1, 2, 3, 4].map((i) => (
+        <rect
+          key={i}
+          x={10 + i * 14}
+          y={14}
+          width="10"
+          height="52"
+          fill={i === 0 || i === 4 ? 'rgba(180, 93, 14, 0.45)' : 'rgba(15, 114, 138, 0.28)'}
+        />
+      ))}
+    </g>
+  </svg>
+);
+
 const GALLERY_ITEMS: GalleryItem[] = [
   {
     slug: 'gpt2',
@@ -225,6 +318,15 @@ const GALLERY_ITEMS: GalleryItem[] = [
       <AttnResDemo onBreadcrumbsChange={onBreadcrumbsChange} />
     ),
   },
+  {
+    slug: 'deepseek-vit',
+    title: 'DeepSeek ViT',
+    backdrop: <DeepSeekVitBackdrop />,
+    fullViewport: true,
+    render: ({ onBreadcrumbsChange }) => (
+      <DeepSeekVitDemo onBreadcrumbsChange={onBreadcrumbsChange} />
+    ),
+  },
 ];
 
 export const App: React.FC = () => {
@@ -237,7 +339,8 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     setCustomBreadcrumbs(null);
-  }, [activeSlug]);
+    document.title = currentPage ? `${currentPage.title} — AI Visualizer` : 'AI Visualizer';
+  }, [activeSlug, currentPage]);
 
   const handleBreadcrumbsChange = useCallback((items: BreadcrumbItem[]) => {
     setCustomBreadcrumbs(items);
